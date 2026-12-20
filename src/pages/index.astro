@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE } from '../../site.config.mjs';
 import { catalog, getSectionCategories } from '../lib/catalog';
+import { withBase } from '../lib/url';
 
 const sectionBlocks = catalog.sections.map((sec) => ({
   ...sec,
@@ -10,42 +11,80 @@ const sectionBlocks = catalog.sections.map((sec) => ({
 ---
 
 <BaseLayout>
-  <section class="hero">
-    <h1>{SITE.title}</h1>
-    <p>{SITE.subtitle} — 共收录 {catalog.totalVideos} 个直链视频，{catalog.totalCategories} 个分类，{catalog.totalSeries} 个分组。</p>
-    <form class="search-form" action="/search/" method="get">
-      <input
-        class="search-input"
-        type="search"
-        name="q"
-        placeholder="输入关键词搜索标题或系列（如：四圣谛、出离心、初入佛门）"
-        aria-label="搜索视频"
-      />
-      <button class="btn btn-primary" type="submit">搜索</button>
+  <section class="mb-5 rounded-xl border border-border bg-surface p-4 sm:mb-7 sm:p-6">
+    <h1 class="mb-1.5 text-[1.35rem] font-bold tracking-tight text-text sm:text-[1.65rem]">
+      {SITE.title}
+    </h1>
+    <p class="mb-4 text-[0.88rem] text-muted sm:text-[0.95rem]">
+      {SITE.subtitle} — 共收录 {catalog.totalVideos} 个直链视频，{catalog.totalCategories} 个分类，{catalog.totalSeries} 个分组。
+    </p>
+    <form class="flex max-w-[560px] gap-2" action={withBase('search/')} method="get">
+      <div class="relative min-w-0 flex-1">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          class="h-10 w-full min-w-0 rounded-lg border border-border bg-bg pr-3 pl-9 text-sm text-text placeholder:text-muted focus:border-accent focus:outline-2 focus:outline-accent/25 sm:text-[0.92rem]"
+          type="search"
+          name="q"
+          placeholder="输入关键词搜索标题或系列（如：四圣谛、出离心）"
+          aria-label="搜索视频"
+        />
+      </div>
+      <button
+        class="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover sm:px-5"
+        type="submit"
+      >
+        搜索
+      </button>
     </form>
   </section>
 
-  <section class="home-section" id="continue-watching" hidden>
-    <div class="section-head">
-      <h2>继续观看</h2>
-      <div class="section-actions">
-        <button type="button" class="btn-text" id="clear-recent-btn">清除记录</button>
-      </div>
+  <section class="mb-6 sm:mb-7" id="continue-watching" hidden>
+    <div class="mb-3 flex items-center justify-between gap-3">
+      <h2 class="text-[1.08rem] font-bold text-text sm:text-[1.15rem]">继续观看</h2>
+      <button
+        type="button"
+        id="clear-recent-btn"
+        class="cursor-pointer rounded-lg border-0 bg-transparent px-2 py-1 text-[0.84rem] text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
+      >
+        清除记录
+      </button>
     </div>
-    <div class="card-grid" id="continue-list"></div>
+    <div
+      class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3"
+      id="continue-list"
+    ></div>
   </section>
 
   {sectionBlocks.map((sec) => (
-    <section class="home-section" id={sec.key}>
-      <div class="section-head">
-        <h2>{sec.label}</h2>
-        <span>{sec.desc} · {sec.count} 个视频</span>
+    <section class="mb-6 sm:mb-7" id={sec.key}>
+      <div class="mb-3 flex flex-col items-start gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+        <h2 class="text-[1.08rem] font-bold text-text sm:text-[1.15rem]">{sec.label}</h2>
+        <span class="text-[0.84rem] text-muted">{sec.desc} · {sec.count} 个视频</span>
       </div>
-      <div class="card-grid">
+      <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-3">
         {sec.categories.map((cat) => (
-          <a class="card" href={`/c/${cat.slug}/`}>
-            <div class="card-title">{cat.label}</div>
-            <div class="card-meta">
+          <a
+            class="flex flex-col justify-between gap-1.5 rounded-xl border border-border bg-surface p-3 transition-all hover:-translate-y-px hover:border-accent sm:gap-2 sm:p-4"
+            href={withBase(`c/${cat.slug}/`)}
+          >
+            <div class="text-[0.92rem] font-semibold leading-snug break-words text-text sm:text-[0.98rem]">
+              {cat.label}
+            </div>
+            <div class="text-[0.8rem] text-muted sm:text-[0.82rem]">
               {cat.seriesSlugs.length > 1 ? `${cat.seriesSlugs.length} 个分组 · ` : ''}
               {cat.count} 个视频
             </div>
@@ -92,6 +131,7 @@ const sectionBlocks = catalog.sections.map((sec) => ({
             typeof item.id === 'string' &&
             typeof item.title === 'string' &&
             typeof item.pos === 'number' &&
+            Number.isFinite(item.pos) &&
             item.pos > 0
         );
       } catch {
@@ -100,16 +140,18 @@ const sectionBlocks = catalog.sections.map((sec) => ({
     }
 
     if (section && listEl) {
-      const items = loadRecent().slice(0, 5);
+      const items = loadRecent().slice(0, 6);
       if (items.length > 0) {
         const frag = document.createDocumentFragment();
         items.forEach((item) => {
+          const base = document.documentElement.dataset.base || '/';
           const a = document.createElement('a');
-          a.className = 'card';
-          a.href = `/v/${encodeURIComponent(item.id)}/`;
+          a.className =
+            'flex flex-col justify-between gap-2 rounded-xl border border-border bg-surface p-3.5 transition-all hover:-translate-y-px hover:border-accent sm:p-4';
+          a.href = `${base}v/${encodeURIComponent(item.id)}/`;
 
           const titleEl = document.createElement('div');
-          titleEl.className = 'card-title';
+          titleEl.className = 'text-[0.94rem] font-semibold leading-snug break-words text-text';
           titleEl.textContent = item.title;
           a.appendChild(titleEl);
 
@@ -118,23 +160,28 @@ const sectionBlocks = catalog.sections.map((sec) => ({
           const subText = ser && ser !== cat ? `${cat} · ${ser}` : cat || ser;
           if (subText) {
             const subEl = document.createElement('div');
-            subEl.className = 'card-sub';
+            subEl.className = 'truncate text-[0.8rem] text-muted';
             subEl.textContent = subText;
             a.appendChild(subEl);
           }
 
-          const duration = typeof item.duration === 'number' && item.duration > 0 ? item.duration : 0;
+          const duration =
+            typeof item.duration === 'number' && Number.isFinite(item.duration) && item.duration > 0
+              ? item.duration
+              : 0;
           const metaEl = document.createElement('div');
-          metaEl.className = 'card-meta';
+          metaEl.className = 'text-[0.8rem] tabular-nums text-muted';
           metaEl.textContent =
-            duration > 0 ? `已看 ${fmtTime(item.pos)} / ${fmtTime(duration)}` : `已看 ${fmtTime(item.pos)}`;
+            duration > 0
+              ? `已看 ${fmtTime(item.pos)} / ${fmtTime(duration)}`
+              : `已看 ${fmtTime(item.pos)}`;
           a.appendChild(metaEl);
 
           if (duration > 0) {
             const track = document.createElement('div');
-            track.className = 'progress-track';
+            track.className = 'h-1 w-full overflow-hidden rounded-full bg-border';
             const fill = document.createElement('div');
-            fill.className = 'progress-fill';
+            fill.className = 'h-full rounded-full bg-accent';
             const pct = Math.min(100, Math.max(0, (item.pos / duration) * 100));
             fill.style.width = `${pct.toFixed(1)}%`;
             track.appendChild(fill);

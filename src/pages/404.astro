@@ -1,23 +1,37 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { BASE, withBase } from '../lib/url';
 ---
 
 <BaseLayout title="页面未找到">
-  <section class="not-found-box">
-    <h1>页面未找到（404）</h1>
-    <p>你访问的页面可能已移动、链接有误，或视频清单已更新。可以尝试搜索标题或返回首页。</p>
-    <form class="search-form" action="/search/" method="get">
+  <section class="mx-auto my-10 max-w-[540px] rounded-xl border border-border bg-surface px-5 py-8 text-center sm:my-14 sm:px-7 sm:py-10">
+    <p class="mb-2 text-xs font-semibold tracking-widest text-accent">404</p>
+    <h1 class="mb-2 text-[1.35rem] font-bold text-text sm:text-[1.5rem]">页面未找到</h1>
+    <p class="mb-5 text-[0.9rem] text-muted">
+      你访问的页面可能已移动、链接有误，或视频清单已更新。可以尝试搜索标题或返回首页。
+    </p>
+    <form class="mx-auto flex max-w-[440px] gap-2" action={withBase('search/')} method="get">
       <input
-        class="search-input"
+        class="h-10 min-w-0 flex-1 rounded-lg border border-border bg-bg px-3.5 text-sm text-text placeholder:text-muted focus:border-accent focus:outline-2 focus:outline-accent/25"
         type="search"
         name="q"
         placeholder="输入关键词搜索视频..."
         aria-label="搜索视频"
       />
-      <button class="btn btn-primary" type="submit">搜索</button>
+      <button
+        class="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+        type="submit"
+      >
+        搜索
+      </button>
     </form>
-    <div class="not-found-actions">
-      <a class="btn" href="/">返回首页</a>
+    <div class="mt-4">
+      <a
+        class="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-4 text-sm text-text transition-colors hover:border-accent hover:text-accent"
+        href={BASE}
+      >
+        返回首页
+      </a>
     </div>
   </section>
 </BaseLayout>

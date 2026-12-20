@@ -1,36 +1,70 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { catalog } from '../lib/catalog';
+import { BASE } from '../lib/url';
 ---
 
 <BaseLayout title="搜索视频">
-  <nav class="breadcrumb" aria-label="面包屑">
-    <a href="/">首页</a>
+  <nav
+    class="no-scrollbar mb-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-muted sm:mb-3.5 sm:text-[0.86rem]"
+    aria-label="面包屑"
+  >
+    <a class="transition-colors hover:text-accent" href={BASE}>首页</a>
     <span>/</span>
     <span>搜索</span>
   </nav>
 
-  <h1 class="page-title">搜索视频</h1>
-  <p class="page-meta">支持在全部 {catalog.totalVideos} 个视频的标题、分类与分组名中即时筛选（空格分隔多个词）。</p>
+  <h1 class="mb-1 text-[1.25rem] font-bold leading-tight text-text sm:mb-1.5 sm:text-[1.45rem]">
+    搜索视频
+  </h1>
+  <p class="mb-4 text-[0.85rem] text-muted sm:text-[0.88rem]">
+    支持在全部 {catalog.totalVideos} 个视频的标题、分类与分组名中即时筛选（空格分隔多个词）。
+  </p>
 
-  <div class="list-toolbar">
-    <input
-      id="search-box"
-      class="search-input"
-      style="max-width: 520px; width: 100%;"
-      type="search"
-      placeholder="例如：寂止、慧灯禅修课 38、菩提心"
-      autocomplete="off"
-    />
-    <span id="search-status" class="page-meta" style="margin:0;"></span>
+  <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="relative w-full max-w-[520px] min-w-0">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+      >
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input
+        id="search-box"
+        class="h-10 w-full rounded-lg border border-border bg-surface pr-3 pl-9 text-sm text-text placeholder:text-muted focus:border-accent focus:outline-2 focus:outline-accent/25"
+        type="search"
+        placeholder="例如：寂止、慧灯禅修课 38、菩提心"
+        aria-label="搜索视频"
+        autocomplete="off"
+      />
+    </div>
+    <span id="search-status" class="text-[0.85rem] text-muted"></span>
   </div>
 
-  <ul id="search-results" class="video-list">
-    <li class="empty-state">请输入关键词开始搜索</li>
+  <ul
+    id="search-results"
+    class="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface p-0"
+  >
+    <li class="px-4 py-7 text-center text-[0.92rem] text-muted">请输入关键词开始搜索</li>
   </ul>
 
-  <div id="search-more" class="pagination" hidden>
-    <button type="button" class="btn" id="search-more-btn">显示更多</button>
+  <div id="search-more" class="mt-4 flex flex-wrap items-center justify-center gap-2" hidden>
+    <button
+      type="button"
+      id="search-more-btn"
+      class="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface px-4 text-sm text-text transition-colors hover:border-accent hover:text-accent"
+    >
+      显示更多
+    </button>
   </div>
 
   <script>
@@ -42,6 +76,7 @@ import { catalog } from '../lib/catalog';
     const moreWrap = document.getElementById('search-more')!;
     const moreBtn = document.getElementById('search-more-btn')!;
 
+    const base = document.documentElement.dataset.base || '/';
     const PAGE = 50;
     let index: IndexRow[] | null = null;
     let indexPromise: Promise<IndexRow[]> | null = null;
@@ -53,7 +88,7 @@ import { catalog } from '../lib/catalog';
       if (index) return index;
       if (!indexPromise) {
         status.textContent = '正在加载索引...';
-        indexPromise = fetch('/catalog-index.json')
+        indexPromise = fetch(`${base}catalog-index.json`)
           .then((res) => {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json() as Promise<IndexRow[]>;
@@ -84,7 +119,8 @@ import { catalog } from '../lib/catalog';
         shown = 0;
       }
       if (!matched.length) {
-        list.innerHTML = '<li class="empty-state">没有找到匹配的视频</li>';
+        list.innerHTML =
+          '<li class="px-4 py-7 text-center text-[0.92rem] text-muted">没有找到匹配的视频</li>';
         moreWrap.hidden = true;
         return;
       }
@@ -94,11 +130,11 @@ import { catalog } from '../lib/catalog';
         const li = document.createElement('li');
         const sub = serLabel && serLabel !== catLabel ? `${catLabel} / ${serLabel}` : catLabel;
         li.innerHTML = `
-          <a class="video-row" href="/v/${encodeURIComponent(id)}/">
-            <span class="video-index">${shown + i + 1}</span>
-            <div class="video-row-body">
-              <div class="video-row-title">${escapeHtml(title)}</div>
-              <div class="video-row-sub">${escapeHtml(sub)}</div>
+          <a class="flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-subtle hover:text-accent sm:gap-3 sm:px-3.5 sm:py-3" href="${base}v/${encodeURIComponent(id)}/">
+            <span class="w-7 shrink-0 pt-0.5 text-right text-[0.82rem] tabular-nums text-muted sm:w-8 sm:text-[0.85rem]">${shown + i + 1}</span>
+            <div class="min-w-0 flex-1">
+              <div class="text-[0.93rem] leading-snug break-words sm:text-[0.95rem]">${escapeHtml(title)}</div>
+              <div class="mt-0.5 text-xs text-muted">${escapeHtml(sub)}</div>
             </div>
           </a>`;
         frag.appendChild(li);
@@ -119,7 +155,8 @@ import { catalog } from '../lib/catalog';
 
       if (!q) {
         status.textContent = '';
-        list.innerHTML = '<li class="empty-state">请输入关键词开始搜索</li>';
+        list.innerHTML =
+          '<li class="px-4 py-7 text-center text-[0.92rem] text-muted">请输入关键词开始搜索</li>';
         moreWrap.hidden = true;
         return;
       }
@@ -130,7 +167,8 @@ import { catalog } from '../lib/catalog';
       } catch {
         if (seq !== searchSeq) return;
         status.textContent = '索引加载失败，请稍后重试';
-        list.innerHTML = '<li class="empty-state">加载搜索索引失败，请刷新页面或重新输入重试</li>';
+        list.innerHTML =
+          '<li class="px-4 py-7 text-center text-[0.92rem] text-muted">加载搜索索引失败，请刷新页面或重新输入重试</li>';
         moreWrap.hidden = true;
         return;
       }

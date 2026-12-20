@@ -7,6 +7,7 @@ import {
   getSeriesVideos,
   type Category,
 } from '../../lib/catalog';
+import { BASE, withBase } from '../../lib/url';
 
 export function getStaticPaths() {
   return catalog.categories.map((cat) => ({
@@ -24,47 +25,70 @@ const section = sectionByKey.get(category.section);
 const seriesList = getCategorySeries(category.slug);
 const singleSeries = seriesList.length === 1 ? seriesList[0] : null;
 const singleVideos = singleSeries ? getSeriesVideos(singleSeries.slug) : [];
+const notice = singleSeries?.notice || category.notice;
+const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
 ---
 
 <BaseLayout title={category.label}>
-  <nav class="breadcrumb" aria-label="面包屑">
-    <a href="/">首页</a>
+  <nav
+    class="no-scrollbar mb-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-muted sm:mb-3.5 sm:text-[0.86rem]"
+    aria-label="面包屑"
+  >
+    <a class="transition-colors hover:text-accent" href={BASE}>首页</a>
     <span>/</span>
     <span>{section?.label}</span>
     <span>/</span>
     <span>{category.label}</span>
   </nav>
 
-  <h1 class="page-title">{category.label}</h1>
-  <p class="page-meta">
+  <h1 class="mb-1 text-[1.25rem] font-bold leading-tight text-text sm:mb-1.5 sm:text-[1.45rem]">
+    {category.label}
+  </h1>
+  <p class="mb-4 text-[0.85rem] text-muted sm:text-[0.88rem]">
     {seriesList.length > 1 ? `${seriesList.length} 个分组 · ` : ''}
     共 {category.count} 个视频
   </p>
 
-  {category.notice && <div class="notice">{category.notice}</div>}
+  {notice && (
+    <div class="my-3 mb-4 rounded-xl border border-warn-border bg-warn-bg px-3.5 py-2.5 text-[0.88rem] leading-relaxed text-warn-text">
+      {notice}
+    </div>
+  )}
 
   {singleSeries ? (
-    <>
-      {singleSeries.notice && <div class="notice">{singleSeries.notice}</div>}
-      <ul class="video-list">
-        {singleVideos.map((v, i) => (
+    <ul class="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface p-0">
+      {singleVideos.map((v, i) => {
+        const showIndex = !hasLeadingNum(v.title);
+        return (
           <li>
-            <a class="video-row" href={`/v/${v.id}/`}>
-              <span class="video-index">{i + 1}</span>
-              <div class="video-row-body">
-                <div class="video-row-title">{v.title}</div>
+            <a
+              class="flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-subtle hover:text-accent sm:gap-3 sm:px-3.5 sm:py-3"
+              href={withBase(`v/${v.id}/`)}
+            >
+              {showIndex && (
+                <span class="w-7 shrink-0 pt-0.5 text-right text-[0.82rem] tabular-nums text-muted sm:w-8 sm:text-[0.85rem]">
+                  {i + 1}
+                </span>
+              )}
+              <div class="min-w-0 flex-1">
+                <div class="text-[0.93rem] leading-snug break-words sm:text-[0.95rem]">{v.title}</div>
               </div>
             </a>
           </li>
-        ))}
-      </ul>
-    </>
+        );
+      })}
+    </ul>
   ) : (
-    <div class="card-grid">
+    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-3">
       {seriesList.map((ser) => (
-        <a class="card" href={`/c/${category.slug}/${ser.slug}/`}>
-          <div class="card-title">{ser.label}</div>
-          <div class="card-meta">{ser.count} 个视频</div>
+        <a
+          class="flex flex-col justify-between gap-1.5 rounded-xl border border-border bg-surface p-3 transition-all hover:-translate-y-px hover:border-accent sm:gap-2 sm:p-4"
+          href={withBase(`c/${category.slug}/${ser.slug}/`)}
+        >
+          <div class="text-[0.92rem] font-semibold leading-snug break-words text-text sm:text-[0.98rem]">
+            {ser.label}
+          </div>
+          <div class="text-[0.8rem] text-muted sm:text-[0.82rem]">{ser.count} 个视频</div>
         </a>
       ))}
     </div>
