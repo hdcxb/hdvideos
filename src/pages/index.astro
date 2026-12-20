@@ -148,7 +148,7 @@ const sectionBlocks = catalog.sections.map((sec) => ({
           const a = document.createElement('a');
           a.className =
             'flex flex-col justify-between gap-2 rounded-xl border border-border bg-surface p-3.5 transition-all hover:-translate-y-px hover:border-accent sm:p-4';
-          a.href = `${base}v/${encodeURIComponent(item.id)}/`;
+          a.href = `${base}v/${encodeURIComponent(item.id)}`;
 
           const titleEl = document.createElement('div');
           titleEl.className = 'text-[0.94rem] font-semibold leading-snug break-words text-text';

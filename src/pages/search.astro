@@ -130,7 +130,7 @@ import { BASE } from '../lib/url';
         const li = document.createElement('li');
         const sub = serLabel && serLabel !== catLabel ? `${catLabel} / ${serLabel}` : catLabel;
         li.innerHTML = `
-          <a class="flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-subtle hover:text-accent sm:gap-3 sm:px-3.5 sm:py-3" href="${base}v/${encodeURIComponent(id)}/">
+          <a class="flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-subtle hover:text-accent sm:gap-3 sm:px-3.5 sm:py-3" href="${base}v/${encodeURIComponent(id)}">
             <span class="w-7 shrink-0 pt-0.5 text-right text-[0.82rem] tabular-nums text-muted sm:w-8 sm:text-[0.85rem]">${shown + i + 1}</span>
             <div class="min-w-0 flex-1">
               <div class="text-[0.93rem] leading-snug break-words sm:text-[0.95rem]">${escapeHtml(title)}</div>

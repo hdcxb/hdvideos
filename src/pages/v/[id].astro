@@ -152,8 +152,8 @@ const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
           data-video-title={video.title}
           data-cat-label={category.label}
           data-series-label={series.label}
-          data-prev-url={prevVideo ? withBase(`v/${prevVideo.id}/`) : ''}
-          data-next-url={nextVideo ? withBase(`v/${nextVideo.id}/`) : ''}
+          data-prev-url={prevVideo ? withBase(`v/${prevVideo.id}`) : ''}
+          data-next-url={nextVideo ? withBase(`v/${nextVideo.id}`) : ''}
           data-is-mifa={isMifa ? '1' : '0'}
         ></video>
       </div>
@@ -271,7 +271,7 @@ const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
       <div class="mt-3 grid grid-cols-2 gap-2.5">
         <a
           class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent aria-disabled:pointer-events-none aria-disabled:opacity-40"
-          href={prevVideo ? withBase(`v/${prevVideo.id}/`) : undefined}
+          href={prevVideo ? withBase(`v/${prevVideo.id}`) : undefined}
           aria-disabled={prevVideo ? undefined : 'true'}
         >
           <span aria-hidden="true">←</span>
@@ -279,7 +279,7 @@ const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
         </a>
         <a
           class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent aria-disabled:pointer-events-none aria-disabled:opacity-40"
-          href={nextVideo ? withBase(`v/${nextVideo.id}/`) : undefined}
+          href={nextVideo ? withBase(`v/${nextVideo.id}`) : undefined}
           aria-disabled={nextVideo ? undefined : 'true'}
         >
           <span>下一集</span>
@@ -288,18 +288,52 @@ const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
       </div>
 
       <!-- Desktop subtle keyboard shortcut hint -->
-      <p class="mt-3 hidden text-xs text-muted lg:block">
-        快捷键：<kbd class="rounded border border-border bg-surface px-1 py-0.5 font-sans">Space/K</kbd> 播放暂停 ·
-        <kbd class="rounded border border-border bg-surface px-1 py-0.5 font-sans">J/L</kbd> ±10秒 ·
-        <kbd class="rounded border border-border bg-surface px-1 py-0.5 font-sans">←/→</kbd> ±5秒 ·
-        <kbd class="rounded border border-border bg-surface px-1 py-0.5 font-sans">↑/↓</kbd> 音量 ·
-        <kbd class="rounded border border-border bg-surface px-1 py-0.5 font-sans">&lt;/&gt;</kbd> 倍速 ·
-        <kbd class="rounded border border-border bg-surface px-1 py-0.5 font-sans">M</kbd> 静音 ·
-        <kbd class="rounded border border-border bg-surface px-1 py-0.5 font-sans">T</kbd> 影院 ·
-        <kbd class="rounded border border-border bg-surface px-1 py-0.5 font-sans">F</kbd> 全屏 ·
-        <kbd class="rounded border border-border bg-surface px-1 py-0.5 font-sans">0-9</kbd> 跳转 ·
-        <kbd class="rounded border border-border bg-surface px-1 py-0.5 font-sans">Shift+P/N</kbd> 上/下集
-      </p>
+      <div
+        class="mt-3 hidden flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted lg:flex"
+        aria-label="快捷键提示"
+      >
+        <span class="-mr-2 shrink-0">快捷键：</span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap">
+          <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">Space/K</kbd>
+          播放暂停
+        </span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap">
+          <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">J/L</kbd>
+          ±10秒
+        </span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap">
+          <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">←/→</kbd>
+          ±5秒
+        </span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap">
+          <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">↑/↓</kbd>
+          音量
+        </span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap">
+          <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">&lt;/&gt;</kbd>
+          倍速
+        </span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap">
+          <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">M</kbd>
+          静音
+        </span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap">
+          <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">T</kbd>
+          影院
+        </span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap">
+          <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">F</kbd>
+          全屏
+        </span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap">
+          <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">0-9</kbd>
+          跳转
+        </span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap">
+          <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">Shift+P/N</kbd>
+          上/下集
+        </span>
+      </div>
     </div>
 
     <!-- Episode Panel -->
@@ -342,7 +376,7 @@ const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
                     ? 'active bg-accent-soft font-semibold text-accent'
                     : 'text-text hover:bg-surface-subtle hover:text-accent',
                 ]}
-                href={withBase(`v/${item.id}/`)}
+                href={withBase(`v/${item.id}`)}
                 aria-current={isCurrent ? 'true' : undefined}
               >
                 {isCurrent ? (
@@ -460,6 +494,47 @@ const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
       return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
     }
 
+    function parseTimeToken(raw: string): number | null {
+      const s = raw.trim();
+      if (!s) return null;
+      const secMatch = s.match(/^(\d+(?:\.\d+)?)s?$/i);
+      if (secMatch) {
+        const val = Number(secMatch[1]);
+        return Number.isFinite(val) && val >= 0 ? val : null;
+      }
+      const clockMatch = s.match(/^(?:(\d+):)?(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/);
+      if (clockMatch) {
+        const h = clockMatch[1] ? Number(clockMatch[1]) : 0;
+        const m = Number(clockMatch[2]);
+        const sec = Number(clockMatch[3]);
+        const val = h * 3600 + m * 60 + sec;
+        return Number.isFinite(val) && val >= 0 ? val : null;
+      }
+      return null;
+    }
+
+    function parseTimeRange(url: URL): { start: number | null; end: number | null } {
+      let raw = url.searchParams.get('t');
+      if (raw === null && url.hash) {
+        const hashMatch = url.hash.match(/^#t=([^&]+)/i);
+        if (hashMatch) {
+          try {
+            raw = decodeURIComponent(hashMatch[1]);
+          } catch {
+            raw = hashMatch[1];
+          }
+        }
+      }
+      if (!raw) return { start: null, end: null };
+      const parts = raw.split(',');
+      const start = parseTimeToken(parts[0] ?? '');
+      let end = parts.length >= 2 ? parseTimeToken(parts[1] ?? '') : null;
+      if (start !== null && end !== null && end <= start) {
+        end = null;
+      }
+      return { start, end };
+    }
+
     let hudTimer: number | undefined;
     function showHud(text: string) {
       if (!hud) return;
@@ -494,6 +569,10 @@ const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
         url.searchParams.delete('autoplay');
         history.replaceState(null, '', url);
       }
+      const { start: clipStart, end: clipEnd } = parseTimeRange(url);
+      const hasClipParam = clipStart !== null || clipEnd !== null;
+      let clipEndActive = clipEnd !== null;
+      let pendingClipSeek = clipStart !== null;
 
       // Theater mode state
       function setTheater(enabled: boolean, notify = false) {
@@ -583,14 +662,30 @@ const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
         if (restored || gateLocked) return;
         restored = true;
         applyPlaybackRate(getSavedRate());
-        const saved = Number(storage.get(posKey) || '0');
         const duration = Number.isFinite(video!.duration) && video!.duration > 0 ? video!.duration : 0;
-        // Aligned with saveProgress threshold (> 5s) so everything in "继续观看" resumes cleanly
-        if (Number.isFinite(saved) && saved > 5 && (!duration || saved < duration * 0.95)) {
-          video!.currentTime = saved;
+        if (hasClipParam) {
+          const targetStart = clipStart !== null ? Math.min(clipStart, duration || clipStart) : 0;
+          video!.currentTime = targetStart;
+          pendingClipSeek = false;
           if (resumeBar && resumeText) {
-            resumeText.textContent = `已自动从上次位置 ${fmtTime(saved)} 续播`;
+            if (clipStart !== null && clipEnd !== null) {
+              resumeText.textContent = `已定位至指定片段 ${fmtTime(targetStart)} - ${fmtTime(clipEnd)}（播至结束将自动暂停）`;
+            } else if (clipStart !== null) {
+              resumeText.textContent = `已定位至指定起始时间 ${fmtTime(targetStart)}`;
+            } else if (clipEnd !== null) {
+              resumeText.textContent = `已设定播至 ${fmtTime(clipEnd)} 自动暂停`;
+            }
             resumeBar.hidden = false;
+          }
+        } else {
+          const saved = Number(storage.get(posKey) || '0');
+          // Aligned with saveProgress threshold (> 5s) so everything in "继续观看" resumes cleanly
+          if (Number.isFinite(saved) && saved > 5 && (!duration || saved < duration * 0.95)) {
+            video!.currentTime = saved;
+            if (resumeBar && resumeText) {
+              resumeText.textContent = `已自动从上次位置 ${fmtTime(saved)} 续播`;
+              resumeBar.hidden = false;
+            }
           }
         }
         if (wantAutoplay && !isMifa) {
@@ -607,7 +702,19 @@ const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
       });
 
       video.addEventListener('loadedmetadata', () => applyPlaybackRate(getSavedRate()));
-      video.addEventListener('play', () => applyPlaybackRate(getSavedRate()));
+      video.addEventListener('play', () => {
+        applyPlaybackRate(getSavedRate());
+        if (pendingClipSeek && clipStart !== null && video.readyState >= 1) {
+          const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+          video.currentTime = Math.min(clipStart, duration || clipStart);
+          pendingClipSeek = false;
+        }
+      });
+      video.addEventListener('seeking', () => {
+        if (restored && clipEndActive && clipEnd !== null && video.currentTime > clipEnd + 0.5) {
+          clipEndActive = false;
+        }
+      });
 
       function unlockPlayerShell() {
         if (!playerShell) return;
@@ -651,6 +758,8 @@ const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
 
       restartBtn?.addEventListener('click', () => {
         if (gateLocked) return;
+        clipEndActive = false;
+        pendingClipSeek = false;
         video.currentTime = 0;
         storage.remove(posKey);
         removeFromRecent(vid);
@@ -679,6 +788,14 @@ const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
       // Save progress every 3s plus pause/pagehide fallback
       let lastSave = 0;
       video.addEventListener('timeupdate', () => {
+        if (clipEndActive && clipEnd !== null && !video.paused && video.currentTime >= clipEnd) {
+          clipEndActive = false;
+          video.pause();
+          if (Math.abs(video.currentTime - clipEnd) < 1.5) {
+            video.currentTime = clipEnd;
+          }
+          showHud(`已播至 ${fmtTime(clipEnd)}，点击播放可继续`);
+        }
         const now = Date.now();
         if (now - lastSave < 3000) return;
         lastSave = now;
