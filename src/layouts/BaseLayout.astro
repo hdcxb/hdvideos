@@ -1,0 +1,172 @@
+---
+import '../styles/global.css';
+import { SITE } from '../../site.config.mjs';
+import { catalog, getSectionCategories } from '../lib/catalog';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title, description = SITE.subtitle } = Astro.props;
+const pageTitle = title ? `${title} · ${SITE.title}` : SITE.title;
+const pathname = Astro.url.pathname;
+const isCatActive = (slug: string) =>
+  pathname === `/c/${slug}` || pathname.startsWith(`/c/${slug}/`);
+const updatedDate = catalog.generatedAt ? catalog.generatedAt.slice(0, 10) : '';
+const navSections = catalog.sections.map((sec) => ({
+  ...sec,
+  categories: getSectionCategories(sec.key),
+}));
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/">{SITE.title}</a>
+
+        <nav class="nav" aria-label="主导航">
+          {navSections.map((sec) =>
+            sec.categories.length === 1 ? (
+              <div class="nav-item">
+                <a
+                  class:list={['nav-link', isCatActive(sec.categories[0].slug) && 'active']}
+                  href={`/c/${sec.categories[0].slug}/`}
+                >
+                  {sec.label}
+                </a>
+              </div>
+            ) : (
+              <div class="nav-item">
+                <button
+                  type="button"
+                  class:list={['nav-trigger', sec.categories.some((c) => isCatActive(c.slug)) && 'active']}
+                  aria-expanded="false"
+                  aria-haspopup="true"
+                >
+                  {sec.label}
+                  <span style="font-size:0.7em;opacity:0.65">▾</span>
+                </button>
+                <div class="nav-dropdown">
+                  {sec.categories.map((cat) => (
+                    <a
+                      class:list={[isCatActive(cat.slug) && 'active']}
+                      href={`/c/${cat.slug}/`}
+                    >
+                      <span>{cat.label}</span>
+                      <span class="nav-count">{cat.count}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )
+          )}
+        </nav>
+
+        <a class="header-search" href="/search/" aria-label="搜索视频">
+          <span>搜索视频</span>
+        </a>
+
+        <button
+          type="button"
+          class="mobile-toggle"
+          id="mobile-toggle"
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+        >
+          菜单
+        </button>
+      </div>
+
+      <div class="mobile-menu" id="mobile-menu" hidden>
+        {navSections.map((sec) => (
+          <div>
+            <p class="mobile-group-title">{sec.label}</p>
+            <div class="mobile-chips">
+              {sec.categories.map((cat) => (
+                <a class="chip" href={`/c/${cat.slug}/`}>
+                  <span>{cat.label}</span>
+                  <span class="nav-count">{cat.count}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </header>
+
+    <main class="site-main">
+      <div class="container">
+        <slot />
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>
+          {SITE.title} · 共 {catalog.totalVideos} 个视频
+          {updatedDate && ` · 更新于 ${updatedDate}`}
+          {' · 数据源自存储目录清单'}
+        </span>
+        <span>
+          <a href="https://huidengchanxiu.net" target="_blank" rel="noopener">禅修班文稿主站</a>
+        </span>
+      </div>
+    </footer>
+
+    <script>
+      const toggle = document.getElementById('mobile-toggle');
+      const menu = document.getElementById('mobile-menu');
+      if (toggle && menu) {
+        toggle.addEventListener('click', () => {
+          const open = menu.hasAttribute('hidden');
+          menu.toggleAttribute('hidden', !open);
+          toggle.setAttribute('aria-expanded', String(open));
+        });
+      }
+
+      const navItems = Array.from(document.querySelectorAll('.nav-item')).filter((item) =>
+        item.querySelector('.nav-trigger')
+      );
+      function closeAllDropdowns() {
+        navItems.forEach((item) => {
+          item.classList.remove('open');
+          item.querySelector('.nav-trigger')?.setAttribute('aria-expanded', 'false');
+        });
+      }
+      navItems.forEach((item) => {
+        const trigger = item.querySelector('.nav-trigger');
+        if (!trigger) return;
+        trigger.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = !item.classList.contains('open');
+          closeAllDropdowns();
+          if (willOpen) {
+            item.classList.add('open');
+            trigger.setAttribute('aria-expanded', 'true');
+          }
+        });
+      });
+      document.addEventListener('click', (e) => {
+        const target = e.target as Node | null;
+        if (!target || !navItems.some((item) => item.contains(target))) {
+          closeAllDropdowns();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeAllDropdowns();
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,171 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { SITE } from '../../../../site.config.mjs';
+import {
+  catalog,
+  categoryBySlug,
+  sectionByKey,
+  getCategorySeries,
+  getSeriesVideos,
+  type Series,
+} from '../../../lib/catalog';
+
+export function getStaticPaths() {
+  return catalog.series.map((ser) => ({
+    params: { category: ser.catSlug, series: ser.slug },
+    props: { series: ser },
+  }));
+}
+
+interface Props {
+  series: Series;
+}
+
+const { series } = Astro.props;
+const category = categoryBySlug.get(series.catSlug)!;
+const section = sectionByKey.get(category.section);
+const siblingSeries = getCategorySeries(category.slug);
+const videos = getSeriesVideos(series.slug);
+const notice = series.notice || category.notice;
+---
+
+<BaseLayout title={`${series.label} · ${category.label}`}>
+  <nav class="breadcrumb" aria-label="面包屑">
+    <a href="/">首页</a>
+    <span>/</span>
+    <span>{section?.label}</span>
+    <span>/</span>
+    <a href={`/c/${category.slug}/`}>{category.label}</a>
+    <span>/</span>
+    <span>{series.label}</span>
+  </nav>
+
+  <div class="split-layout">
+    <aside class="sidebar" aria-label="分组导航">
+      <h2 class="sidebar-title">{category.label} · 分组</h2>
+      <ul class="sidebar-list">
+        {siblingSeries.map((ser) => (
+          <li>
+            <a
+              class:list={[ser.slug === series.slug && 'active']}
+              href={`/c/${category.slug}/${ser.slug}/`}
+            >
+              <span>{ser.label}</span>
+              <span class="nav-count">{ser.count}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </aside>
+
+    <div>
+      <h1 class="page-title">{series.label}</h1>
+      <p class="page-meta">{category.label} · 共 {videos.length} 个视频</p>
+
+      {notice && <div class="notice">{notice}</div>}
+
+      <div class="list-toolbar">
+        <input
+          id="local-filter"
+          class="filter-input"
+          type="search"
+          placeholder="在当前分组内筛选标题..."
+          autocomplete="off"
+        />
+        <span id="filter-count" class="page-meta" style="margin:0;"></span>
+      </div>
+
+      <ul class="video-list" id="series-video-list" data-page-size={SITE.pageSize}>
+        {videos.map((v, i) => (
+          <li data-title={v.title.toLowerCase()}>
+            <a class="video-row" href={`/v/${v.id}/`}>
+              <span class="video-index">{i + 1}</span>
+              <div class="video-row-body">
+                <div class="video-row-title">{v.title}</div>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      <div class="empty-state" id="filter-empty" hidden>当前分组内没有匹配的标题</div>
+
+      <div class="pagination" id="series-pagination" hidden>
+        <button type="button" class="btn" id="page-prev">上一页</button>
+        <span class="page-info" id="page-info"></span>
+        <button type="button" class="btn" id="page-next">下一页</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const list = document.getElementById('series-video-list')!;
+    const rows = Array.from(list.querySelectorAll('li'));
+    const pageSize = Number(list.dataset.pageSize || 40);
+    const filterInput = document.getElementById('local-filter') as HTMLInputElement;
+    const filterCount = document.getElementById('filter-count')!;
+    const emptyEl = document.getElementById('filter-empty')!;
+    const pagEl = document.getElementById('series-pagination')!;
+    const prevBtn = document.getElementById('page-prev') as HTMLButtonElement;
+    const nextBtn = document.getElementById('page-next') as HTMLButtonElement;
+    const pageInfo = document.getElementById('page-info')!;
+
+    const initPage = Number(new URLSearchParams(location.search).get('page') || '1');
+    let currentPage = Number.isFinite(initPage) && initPage >= 1 ? Math.floor(initPage) : 1;
+    let filtered = rows;
+
+    function syncPageUrl() {
+      const url = new URL(location.href);
+      if (currentPage > 1) url.searchParams.set('page', String(currentPage));
+      else url.searchParams.delete('page');
+      history.replaceState(null, '', url);
+    }
+
+    function render() {
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+      syncPageUrl();
+
+      rows.forEach((li) => (li.hidden = true));
+      const start = (currentPage - 1) * pageSize;
+      filtered.slice(start, start + pageSize).forEach((li) => (li.hidden = false));
+
+      emptyEl.hidden = total > 0;
+      list.hidden = total === 0;
+      filterCount.textContent = filterInput.value.trim() ? `匹配 ${total} 条` : '';
+
+      pagEl.hidden = totalPages <= 1;
+      pageInfo.textContent = `第 ${currentPage} / ${totalPages} 页`;
+      prevBtn.disabled = currentPage <= 1;
+      nextBtn.disabled = currentPage >= totalPages;
+    }
+
+    filterInput.addEventListener('input', () => {
+      const terms = filterInput.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      filtered = terms.length
+        ? rows.filter((li) => {
+            const text = li.dataset.title || '';
+            return terms.every((t) => text.includes(t));
+          })
+        : rows;
+      currentPage = 1;
+      render();
+    });
+
+    prevBtn.addEventListener('click', () => {
+      if (currentPage > 1) {
+        currentPage--;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+    nextBtn.addEventListener('click', () => {
+      currentPage++;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    render();
+  </script>
+</BaseLayout>

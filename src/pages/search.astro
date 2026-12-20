@@ -1,0 +1,161 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { catalog } from '../lib/catalog';
+---
+
+<BaseLayout title="搜索视频">
+  <nav class="breadcrumb" aria-label="面包屑">
+    <a href="/">首页</a>
+    <span>/</span>
+    <span>搜索</span>
+  </nav>
+
+  <h1 class="page-title">搜索视频</h1>
+  <p class="page-meta">支持在全部 {catalog.totalVideos} 个视频的标题、分类与分组名中即时筛选（空格分隔多个词）。</p>
+
+  <div class="list-toolbar">
+    <input
+      id="search-box"
+      class="search-input"
+      style="max-width: 520px; width: 100%;"
+      type="search"
+      placeholder="例如：寂止、慧灯禅修课 38、菩提心"
+      autocomplete="off"
+    />
+    <span id="search-status" class="page-meta" style="margin:0;"></span>
+  </div>
+
+  <ul id="search-results" class="video-list">
+    <li class="empty-state">请输入关键词开始搜索</li>
+  </ul>
+
+  <div id="search-more" class="pagination" hidden>
+    <button type="button" class="btn" id="search-more-btn">显示更多</button>
+  </div>
+
+  <script>
+    type IndexRow = [string, string, string, string, string, string];
+
+    const input = document.getElementById('search-box') as HTMLInputElement;
+    const status = document.getElementById('search-status')!;
+    const list = document.getElementById('search-results')!;
+    const moreWrap = document.getElementById('search-more')!;
+    const moreBtn = document.getElementById('search-more-btn')!;
+
+    const PAGE = 50;
+    let index: IndexRow[] | null = null;
+    let indexPromise: Promise<IndexRow[]> | null = null;
+    let matched: IndexRow[] = [];
+    let shown = 0;
+    let searchSeq = 0;
+
+    async function ensureIndex() {
+      if (index) return index;
+      if (!indexPromise) {
+        status.textContent = '正在加载索引...';
+        indexPromise = fetch('/catalog-index.json')
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json() as Promise<IndexRow[]>;
+          })
+          .then((data) => {
+            index = data;
+            return data;
+          })
+          .catch((err) => {
+            indexPromise = null;
+            throw err;
+          });
+      }
+      return indexPromise;
+    }
+
+    function escapeHtml(str: string) {
+      return str
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    function renderSlice(reset = false) {
+      if (reset) {
+        list.innerHTML = '';
+        shown = 0;
+      }
+      if (!matched.length) {
+        list.innerHTML = '<li class="empty-state">没有找到匹配的视频</li>';
+        moreWrap.hidden = true;
+        return;
+      }
+      const next = matched.slice(shown, shown + PAGE);
+      const frag = document.createDocumentFragment();
+      next.forEach(([id, title, catLabel, serLabel], i) => {
+        const li = document.createElement('li');
+        const sub = serLabel && serLabel !== catLabel ? `${catLabel} / ${serLabel}` : catLabel;
+        li.innerHTML = `
+          <a class="video-row" href="/v/${encodeURIComponent(id)}/">
+            <span class="video-index">${shown + i + 1}</span>
+            <div class="video-row-body">
+              <div class="video-row-title">${escapeHtml(title)}</div>
+              <div class="video-row-sub">${escapeHtml(sub)}</div>
+            </div>
+          </a>`;
+        frag.appendChild(li);
+      });
+      list.appendChild(frag);
+      shown += next.length;
+      moreWrap.hidden = shown >= matched.length;
+      moreBtn.textContent = `显示更多（剩余 ${matched.length - shown} 条）`;
+    }
+
+    async function runSearch(rawQuery: string) {
+      const seq = ++searchSeq;
+      const q = rawQuery.trim();
+      const url = new URL(location.href);
+      if (q) url.searchParams.set('q', q);
+      else url.searchParams.delete('q');
+      history.replaceState(null, '', url);
+
+      if (!q) {
+        status.textContent = '';
+        list.innerHTML = '<li class="empty-state">请输入关键词开始搜索</li>';
+        moreWrap.hidden = true;
+        return;
+      }
+
+      let data: IndexRow[];
+      try {
+        data = await ensureIndex();
+      } catch {
+        if (seq !== searchSeq) return;
+        status.textContent = '索引加载失败，请稍后重试';
+        list.innerHTML = '<li class="empty-state">加载搜索索引失败，请刷新页面或重新输入重试</li>';
+        moreWrap.hidden = true;
+        return;
+      }
+      if (seq !== searchSeq) return;
+
+      const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+      matched = data.filter(([, title, catLabel, serLabel]) => {
+        const hay = `${title} ${catLabel} ${serLabel}`.toLowerCase();
+        return terms.every((t) => hay.includes(t));
+      });
+      status.textContent = `找到 ${matched.length} 条结果`;
+      renderSlice(true);
+    }
+
+    let timer: number | undefined;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => runSearch(input.value), 120);
+    });
+    moreBtn.addEventListener('click', () => renderSlice(false));
+
+    const initialQ = new URLSearchParams(location.search).get('q') || '';
+    if (initialQ) {
+      input.value = initialQ;
+      runSearch(initialQ);
+    }
+  </script>
+</BaseLayout>

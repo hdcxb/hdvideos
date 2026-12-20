@@ -1,0 +1,483 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  catalog,
+  categoryBySlug,
+  seriesBySlug,
+  sectionByKey,
+  getSeriesVideos,
+  getVideoUrl,
+  type Video,
+} from '../../lib/catalog';
+
+export function getStaticPaths() {
+  return catalog.videos.map((v) => ({
+    params: { id: v.id },
+    props: { video: v },
+  }));
+}
+
+interface Props {
+  video: Video;
+}
+
+const { video } = Astro.props;
+const category = categoryBySlug.get(video.catSlug)!;
+const series = seriesBySlug.get(video.seriesSlug)!;
+const section = sectionByKey.get(category.section);
+const siblings = getSeriesVideos(series.slug);
+const idx = siblings.findIndex((item) => item.id === video.id);
+const prevVideo = idx > 0 ? siblings[idx - 1] : null;
+const nextVideo = idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null;
+const videoUrl = getVideoUrl(video);
+const notice = series.notice || category.notice;
+const isMifa =
+  category.section === 'mifa' || Boolean(series.notice) || Boolean(category.notice);
+const specificMifaNotice =
+  /灌顶|盗法/.test(series.label) && series.label.includes('_')
+    ? series.label.slice(series.label.indexOf('_') + 1)
+    : null;
+---
+
+<BaseLayout title={video.title}>
+  <nav class="breadcrumb" aria-label="面包屑">
+    <a href="/">首页</a>
+    <span>/</span>
+    <span>{section?.label}</span>
+    <span>/</span>
+    <a href={`/c/${category.slug}/`}>{category.label}</a>
+    {!series.isRoot && (
+      <>
+        <span>/</span>
+        <a href={`/c/${category.slug}/${series.slug}/`}>{series.label}</a>
+      </>
+    )}
+  </nav>
+
+  {notice && <div class="notice">{notice}</div>}
+
+  <div class="player-layout">
+    <div>
+      <div class:list={['player-shell', isMifa && 'is-gated']} id="player-shell">
+        {isMifa && (
+          <div class="mifa-gate" id="mifa-gate">
+            <span class="mifa-gate-badge">密法课程听受前确认</span>
+            <h2 class="mifa-gate-title">本视频需满足听受条件后方可播放</h2>
+            {specificMifaNotice && (
+              <div class="mifa-gate-specific">{specificMifaNotice}</div>
+            )}
+            <p class="mifa-gate-desc">
+              本视频属于密法课程。密法对听受者有严格的灌顶与传承要求，未得受相应灌顶者请勿听受，以免犯盗法罪，后果自负。
+            </p>
+            <label class="mifa-gate-check">
+              <input type="checkbox" id="mifa-confirm-check" />
+              <span>我已了解上述听受条件，确认自己符合听受资格</span>
+            </label>
+            <div class="mifa-gate-actions">
+              <button type="button" class="btn btn-primary" id="mifa-confirm-btn" disabled>
+                确认并加载播放
+              </button>
+              <a class="btn" href={`/c/${category.slug}/`}>返回密法目录</a>
+            </div>
+          </div>
+        )}
+        <video
+          id="player"
+          controls
+          preload="metadata"
+          playsinline
+          src={isMifa ? undefined : videoUrl}
+          data-src={videoUrl}
+          hidden={isMifa}
+          data-video-id={video.id}
+          data-video-title={video.title}
+          data-cat-label={category.label}
+          data-series-label={series.label}
+          data-next-url={nextVideo ? `/v/${nextVideo.id}/` : ''}
+          data-is-mifa={isMifa ? '1' : '0'}
+        ></video>
+      </div>
+
+      <div class="player-error" id="player-error" hidden>
+        <span>视频加载失败，可能是网络波动或直链暂时不可达。</span>
+        <div class="player-error-actions">
+          <button type="button" class="btn" id="retry-video-btn" style="padding:4px 10px;font-size:0.82rem;">
+            重新加载
+          </button>
+          <a
+            class="btn"
+            id="error-direct-link"
+            href={isMifa ? undefined : videoUrl}
+            target="_blank"
+            rel="noopener"
+            style="padding:4px 10px;font-size:0.82rem;"
+          >
+            新标签尝试直链
+          </a>
+        </div>
+      </div>
+
+      <div class="resume-bar" id="resume-bar" hidden>
+        <span id="resume-text"></span>
+        <button type="button" class="btn" id="restart-btn" style="padding:3px 10px;font-size:0.82rem;">从头播放</button>
+      </div>
+
+      <h1 class="player-title">{video.title}</h1>
+
+      <div class="player-controls">
+        <div class="control-group">
+          <label>
+            倍速
+            <select id="speed-select" class="speed-select" aria-label="播放倍速">
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1.0×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2.0×</option>
+            </select>
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="autonext-toggle" />
+            播完自动下一集
+          </label>
+        </div>
+
+        <a
+          class="btn"
+          id="direct-link-btn"
+          href={isMifa ? undefined : videoUrl}
+          data-href={videoUrl}
+          hidden={isMifa}
+          target="_blank"
+          rel="noopener"
+        >
+          新标签打开直链
+        </a>
+      </div>
+
+      <div class="player-nav">
+        <a
+          class="btn"
+          href={prevVideo ? `/v/${prevVideo.id}/` : undefined}
+          aria-disabled={prevVideo ? undefined : 'true'}
+        >
+          ← 上一集
+        </a>
+        <a
+          class="btn"
+          href={nextVideo ? `/v/${nextVideo.id}/` : undefined}
+          aria-disabled={nextVideo ? undefined : 'true'}
+        >
+          下一集 →
+        </a>
+      </div>
+    </div>
+
+    <aside class="episode-panel" aria-label="本组选集">
+      <div class="episode-panel-head">
+        <strong>{series.label}</strong>
+        <span>{idx + 1} / {siblings.length}</span>
+      </div>
+      <ul class="episode-list" id="episode-list">
+        {siblings.map((item, i) => (
+          <li>
+            <a
+              class:list={[item.id === video.id && 'active']}
+              href={`/v/${item.id}/`}
+            >
+              <span class="episode-num">{i + 1}</span>
+              <span>{item.title}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  </div>
+
+  <script>
+    interface RecentItem {
+      id: string;
+      title: string;
+      catLabel: string;
+      seriesLabel: string;
+      pos: number;
+      duration: number;
+      updatedAt: number;
+    }
+
+    const storage = {
+      get(key: string): string | null {
+        try {
+          return localStorage.getItem(key);
+        } catch {
+          return null;
+        }
+      },
+      set(key: string, value: string): void {
+        try {
+          localStorage.setItem(key, value);
+        } catch {
+          // ignore storage quota / privacy mode errors
+        }
+      },
+      remove(key: string): void {
+        try {
+          localStorage.removeItem(key);
+        } catch {
+          // ignore storage errors
+        }
+      },
+    };
+
+    const video = document.getElementById('player') as HTMLVideoElement | null;
+    const playerShell = document.getElementById('player-shell');
+    const speedSel = document.getElementById('speed-select') as HTMLSelectElement | null;
+    const autoNextEl = document.getElementById('autonext-toggle') as HTMLInputElement | null;
+    const resumeBar = document.getElementById('resume-bar');
+    const resumeText = document.getElementById('resume-text');
+    const restartBtn = document.getElementById('restart-btn');
+    const errorBar = document.getElementById('player-error');
+    const retryBtn = document.getElementById('retry-video-btn');
+    const errorDirectLink = document.getElementById('error-direct-link') as HTMLAnchorElement | null;
+    const directLinkBtn = document.getElementById('direct-link-btn') as HTMLAnchorElement | null;
+    const mifaGate = document.getElementById('mifa-gate');
+    const mifaCheck = document.getElementById('mifa-confirm-check') as HTMLInputElement | null;
+    const mifaConfirmBtn = document.getElementById('mifa-confirm-btn') as HTMLButtonElement | null;
+    const episodeList = document.getElementById('episode-list');
+    const activeItem = document.querySelector('#episode-list a.active');
+
+    // Scroll only the episode list container, not the whole page window
+    if (episodeList && activeItem instanceof HTMLElement) {
+      episodeList.scrollTop = Math.max(
+        0,
+        activeItem.offsetTop - episodeList.clientHeight / 2 + activeItem.clientHeight / 2
+      );
+    }
+
+    function fmtTime(sec: number) {
+      const s = Math.max(0, Math.floor(sec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+    }
+
+    if (video && speedSel && autoNextEl) {
+      const vid = video.dataset.videoId || '';
+      const vTitle = video.dataset.videoTitle || '';
+      const catLabel = video.dataset.catLabel || '';
+      const seriesLabel = video.dataset.seriesLabel || '';
+      const nextUrl = video.dataset.nextUrl || '';
+      const isMifa = video.dataset.isMifa === '1';
+      const posKey = `hdvideo:pos:${vid}`;
+      const rateKey = 'hdvideo:rate';
+      const autoKey = 'hdvideo:autonext';
+      const recentKey = 'hdvideo:recent';
+
+      let gateLocked = isMifa;
+      let restored = false;
+
+      const url = new URL(location.href);
+      const wantAutoplay = url.searchParams.get('autoplay') === '1';
+      if (wantAutoplay) {
+        url.searchParams.delete('autoplay');
+        history.replaceState(null, '', url);
+      }
+
+      function readRecent(): RecentItem[] {
+        const raw = storage.get(recentKey);
+        if (!raw) return [];
+        try {
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function removeFromRecent(id: string) {
+        const next = readRecent().filter((item) => item && item.id !== id);
+        storage.set(recentKey, JSON.stringify(next));
+      }
+
+      function upsertRecent(pos: number, duration: number) {
+        const entry: RecentItem = {
+          id: vid,
+          title: vTitle,
+          catLabel,
+          seriesLabel,
+          pos,
+          duration,
+          updatedAt: Date.now(),
+        };
+        const next = [entry, ...readRecent().filter((item) => item && item.id !== vid)].slice(0, 8);
+        storage.set(recentKey, JSON.stringify(next));
+      }
+
+      function getSavedRate(): number {
+        const r = Number(storage.get(rateKey) || '1');
+        return Number.isFinite(r) && r > 0 ? r : 1;
+      }
+
+      function applyPlaybackRate(rate: number) {
+        video!.defaultPlaybackRate = rate;
+        video!.playbackRate = rate;
+        speedSel!.value = String(rate);
+      }
+
+      function saveProgress(force = false) {
+        if (gateLocked || !vid) return;
+        const duration = Number.isFinite(video!.duration) && video!.duration > 0 ? video!.duration : 0;
+        const current = video!.currentTime;
+        if (duration && current >= duration * 0.95) {
+          storage.remove(posKey);
+          removeFromRecent(vid);
+          return;
+        }
+        if (current > 10 || (force && current > 5)) {
+          const pos = Math.floor(current);
+          storage.set(posKey, String(pos));
+          upsertRecent(pos, Math.floor(duration));
+        }
+      }
+
+      function restoreProgress() {
+        if (restored || gateLocked) return;
+        restored = true;
+        applyPlaybackRate(getSavedRate());
+        const saved = Number(storage.get(posKey) || '0');
+        const duration = Number.isFinite(video!.duration) && video!.duration > 0 ? video!.duration : 0;
+        if (saved > 15 && (!duration || saved < duration * 0.95)) {
+          video!.currentTime = saved;
+          if (resumeBar && resumeText) {
+            resumeText.textContent = `已自动从上次位置 ${fmtTime(saved)} 续播`;
+            resumeBar.hidden = false;
+          }
+        }
+        if (wantAutoplay && !isMifa) {
+          video!.play().catch(() => {});
+        }
+      }
+
+      // 恢复倍速与自动连播设置
+      applyPlaybackRate(getSavedRate());
+      autoNextEl.checked = storage.get(autoKey) === '1';
+
+      speedSel.addEventListener('change', () => {
+        const rate = Number(speedSel.value) || 1;
+        applyPlaybackRate(rate);
+        storage.set(rateKey, String(rate));
+      });
+      autoNextEl.addEventListener('change', () => {
+        storage.set(autoKey, autoNextEl.checked ? '1' : '0');
+      });
+
+      video.addEventListener('loadedmetadata', () => applyPlaybackRate(getSavedRate()));
+      video.addEventListener('play', () => applyPlaybackRate(getSavedRate()));
+
+      if (!isMifa) {
+        if (video.readyState >= 1) {
+          restoreProgress();
+        } else {
+          video.addEventListener('loadedmetadata', restoreProgress, { once: true });
+        }
+      } else if (mifaCheck && mifaConfirmBtn) {
+        mifaCheck.addEventListener('change', () => {
+          mifaConfirmBtn.disabled = !mifaCheck.checked;
+        });
+        mifaConfirmBtn.addEventListener('click', () => {
+          if (!mifaCheck.checked) return;
+          gateLocked = false;
+          if (mifaGate) mifaGate.hidden = true;
+          playerShell?.classList.remove('is-gated');
+          const src = video.dataset.src || '';
+          video.hidden = false;
+          video.src = src;
+          if (directLinkBtn && src) {
+            directLinkBtn.href = src;
+            directLinkBtn.hidden = false;
+          }
+          if (errorDirectLink && src) {
+            errorDirectLink.href = src;
+          }
+          video.addEventListener('loadedmetadata', restoreProgress, { once: true });
+          video.load();
+        });
+      }
+
+      restartBtn?.addEventListener('click', () => {
+        if (gateLocked) return;
+        video.currentTime = 0;
+        storage.remove(posKey);
+        removeFromRecent(vid);
+        if (resumeBar) resumeBar.hidden = true;
+        video.play().catch(() => {});
+      });
+
+      // 视频加载错误兜底
+      video.addEventListener('error', () => {
+        if (gateLocked || !video.getAttribute('src')) return;
+        if (errorBar) errorBar.hidden = false;
+      });
+      const clearError = () => {
+        if (errorBar) errorBar.hidden = true;
+      };
+      video.addEventListener('canplay', clearError);
+      video.addEventListener('loadeddata', clearError);
+
+      retryBtn?.addEventListener('click', () => {
+        if (gateLocked) return;
+        if (errorBar) errorBar.hidden = true;
+        video.load();
+        video.play().catch(() => {});
+      });
+
+      // 每 3 秒记录一次进度，并在暂停和离开页面时兜底保存
+      let lastSave = 0;
+      video.addEventListener('timeupdate', () => {
+        const now = Date.now();
+        if (now - lastSave < 3000) return;
+        lastSave = now;
+        saveProgress(false);
+      });
+      video.addEventListener('pause', () => saveProgress(true));
+      window.addEventListener('pagehide', () => saveProgress(true));
+
+      video.addEventListener('ended', () => {
+        storage.remove(posKey);
+        removeFromRecent(vid);
+        if (autoNextEl.checked && nextUrl) {
+          location.href = `${nextUrl}?autoplay=1`;
+        }
+      });
+
+      // 键盘快捷键
+      document.addEventListener('keydown', (e) => {
+        if (gateLocked || e.ctrlKey || e.metaKey || e.altKey) return;
+        const target = e.target as HTMLElement | null;
+        if (target && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(target.tagName)) {
+          return;
+        }
+        if (e.code === 'Space' || e.key === 'k' || e.key === 'K') {
+          e.preventDefault();
+          if (video.paused) video.play().catch(() => {});
+          else video.pause();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          video.currentTime = Math.max(0, video.currentTime - 10);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          const max = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity;
+          video.currentTime = Math.min(max, video.currentTime + 10);
+        } else if (e.key === 'f' || e.key === 'F') {
+          if (document.fullscreenElement) {
+            document.exitFullscreen?.().catch(() => {});
+          } else {
+            video.requestFullscreen?.().catch(() => {});
+          }
+        }
+      });
+    }
+  </script>
+</BaseLayout>

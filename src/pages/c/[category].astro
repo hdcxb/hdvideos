@@ -1,0 +1,72 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  catalog,
+  sectionByKey,
+  getCategorySeries,
+  getSeriesVideos,
+  type Category,
+} from '../../lib/catalog';
+
+export function getStaticPaths() {
+  return catalog.categories.map((cat) => ({
+    params: { category: cat.slug },
+    props: { category: cat },
+  }));
+}
+
+interface Props {
+  category: Category;
+}
+
+const { category } = Astro.props;
+const section = sectionByKey.get(category.section);
+const seriesList = getCategorySeries(category.slug);
+const singleSeries = seriesList.length === 1 ? seriesList[0] : null;
+const singleVideos = singleSeries ? getSeriesVideos(singleSeries.slug) : [];
+---
+
+<BaseLayout title={category.label}>
+  <nav class="breadcrumb" aria-label="面包屑">
+    <a href="/">首页</a>
+    <span>/</span>
+    <span>{section?.label}</span>
+    <span>/</span>
+    <span>{category.label}</span>
+  </nav>
+
+  <h1 class="page-title">{category.label}</h1>
+  <p class="page-meta">
+    {seriesList.length > 1 ? `${seriesList.length} 个分组 · ` : ''}
+    共 {category.count} 个视频
+  </p>
+
+  {category.notice && <div class="notice">{category.notice}</div>}
+
+  {singleSeries ? (
+    <>
+      {singleSeries.notice && <div class="notice">{singleSeries.notice}</div>}
+      <ul class="video-list">
+        {singleVideos.map((v, i) => (
+          <li>
+            <a class="video-row" href={`/v/${v.id}/`}>
+              <span class="video-index">{i + 1}</span>
+              <div class="video-row-body">
+                <div class="video-row-title">{v.title}</div>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </>
+  ) : (
+    <div class="card-grid">
+      {seriesList.map((ser) => (
+        <a class="card" href={`/c/${category.slug}/${ser.slug}/`}>
+          <div class="card-title">{ser.label}</div>
+          <div class="card-meta">{ser.count} 个视频</div>
+        </a>
+      ))}
+    </div>
+  )}
+</BaseLayout>

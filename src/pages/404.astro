@@ -1,0 +1,23 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="页面未找到">
+  <section class="not-found-box">
+    <h1>页面未找到（404）</h1>
+    <p>你访问的页面可能已移动、链接有误，或视频清单已更新。可以尝试搜索标题或返回首页。</p>
+    <form class="search-form" action="/search/" method="get">
+      <input
+        class="search-input"
+        type="search"
+        name="q"
+        placeholder="输入关键词搜索视频..."
+        aria-label="搜索视频"
+      />
+      <button class="btn btn-primary" type="submit">搜索</button>
+    </form>
+    <div class="not-found-actions">
+      <a class="btn" href="/">返回首页</a>
+    </div>
+  </section>
+</BaseLayout>
