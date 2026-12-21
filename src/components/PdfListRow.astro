@@ -1,0 +1,47 @@
+---
+import { getVideoUrl, formatFileSize, type MediaItem } from '../lib/catalog';
+
+interface Props {
+  item: MediaItem;
+  index: number;
+  showIndex: boolean;
+}
+
+const { item, index, showIndex } = Astro.props;
+const pdfUrl = getVideoUrl(item);
+const sizeLabel = formatFileSize(item.size);
+const filename = `${item.title}.pdf`;
+---
+
+<li
+  data-title={item.title.toLowerCase()}
+  class="flex flex-wrap items-center gap-2 px-3 py-2.5 transition-colors hover:bg-surface-subtle sm:flex-nowrap sm:gap-3 sm:px-3.5 sm:py-3"
+>
+  <div class="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+    {showIndex && (
+      <span class="w-7 shrink-0 text-right text-[0.82rem] tabular-nums text-muted sm:w-8 sm:text-[0.85rem]">
+        {index + 1}
+      </span>
+    )}
+    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+      <span class="text-[0.93rem] leading-snug break-words text-text sm:text-[0.95rem]">
+        {item.title}
+      </span>
+      <span class="shrink-0 rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted">
+        PDF
+      </span>
+      {sizeLabel && (
+        <span class="shrink-0 text-xs tabular-nums text-muted">{sizeLabel}</span>
+      )}
+    </div>
+  </div>
+  <button
+    type="button"
+    data-pdf-download
+    data-url={pdfUrl}
+    data-filename={filename}
+    class="ml-auto inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-bg px-3 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent disabled:cursor-wait disabled:opacity-65"
+  >
+    下载
+  </button>
+</li>

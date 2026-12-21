@@ -1,11 +1,18 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import CategoryGrid from '../components/CategoryGrid.astro';
 import { SITE } from '../../site.config.mjs';
-import { catalog, getSectionCategories } from '../lib/catalog';
+import {
+  catalog,
+  getSectionCategories,
+  getSectionItems,
+  formatCountLabel,
+} from '../lib/catalog';
 import { withBase } from '../lib/url';
 
 const sectionBlocks = catalog.sections.map((sec) => ({
   ...sec,
+  countLabel: formatCountLabel(getSectionItems(sec.key)),
   categories: getSectionCategories(sec.key),
 }));
 ---
@@ -16,9 +23,9 @@ const sectionBlocks = catalog.sections.map((sec) => ({
       {SITE.title}
     </h1>
     <p class="mb-4 text-[0.88rem] text-muted sm:text-[0.95rem]">
-      {SITE.subtitle} — 共收录 {catalog.totalVideos} 个直链视频，{catalog.totalCategories} 个分类，{catalog.totalSeries} 个分组。
+      {SITE.subtitle} — 共收录 {catalog.totalVideos} 个视频、{catalog.totalAudios} 个音频、{catalog.totalPdfs} 本电子书，{catalog.totalCategories} 个分类。
     </p>
-    <form class="flex max-w-[560px] gap-2" action={withBase('search/')} method="get">
+    <form class="flex max-w-[580px] gap-2" action={withBase('search/')} method="get">
       <div class="relative min-w-0 flex-1">
         <svg
           width="16"
@@ -39,8 +46,8 @@ const sectionBlocks = catalog.sections.map((sec) => ({
           class="h-10 w-full min-w-0 rounded-lg border border-border bg-bg pr-3 pl-9 text-sm text-text placeholder:text-muted focus:border-accent focus:outline-2 focus:outline-accent/25 sm:text-[0.92rem]"
           type="search"
           name="q"
-          placeholder="输入关键词搜索标题或系列（如：四圣谛、出离心）"
-          aria-label="搜索视频"
+          placeholder="输入关键词搜索视频、音频或电子书（如：四圣谛、修心七要、慧灯之光）"
+          aria-label="搜索全站"
         />
       </div>
       <button
@@ -54,7 +61,7 @@ const sectionBlocks = catalog.sections.map((sec) => ({
 
   <section class="mb-6 sm:mb-7" id="continue-watching" hidden>
     <div class="mb-3 flex items-center justify-between gap-3">
-      <h2 class="text-[1.08rem] font-bold text-text sm:text-[1.15rem]">继续观看</h2>
+      <h2 class="text-[1.08rem] font-bold text-text sm:text-[1.15rem]">继续观看 / 收听</h2>
       <button
         type="button"
         id="clear-recent-btn"
@@ -73,24 +80,9 @@ const sectionBlocks = catalog.sections.map((sec) => ({
     <section class="mb-6 sm:mb-7" id={sec.key}>
       <div class="mb-3 flex flex-col items-start gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
         <h2 class="text-[1.08rem] font-bold text-text sm:text-[1.15rem]">{sec.label}</h2>
-        <span class="text-[0.84rem] text-muted">{sec.desc} · {sec.count} 个视频</span>
+        <span class="text-[0.84rem] text-muted">{sec.desc} · {sec.countLabel}</span>
       </div>
-      <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-3">
-        {sec.categories.map((cat) => (
-          <a
-            class="flex flex-col justify-between gap-1.5 rounded-xl border border-border bg-surface p-3 transition-all hover:-translate-y-px hover:border-accent sm:gap-2 sm:p-4"
-            href={withBase(`c/${cat.slug}/`)}
-          >
-            <div class="text-[0.92rem] font-semibold leading-snug break-words text-text sm:text-[0.98rem]">
-              {cat.label}
-            </div>
-            <div class="text-[0.8rem] text-muted sm:text-[0.82rem]">
-              {cat.seriesSlugs.length > 1 ? `${cat.seriesSlugs.length} 个分组 · ` : ''}
-              {cat.count} 个视频
-            </div>
-          </a>
-        ))}
-      </div>
+      <CategoryGrid categories={sec.categories} />
     </section>
   ))}
 
@@ -100,6 +92,7 @@ const sectionBlocks = catalog.sections.map((sec) => ({
       title: string;
       catLabel?: string;
       seriesLabel?: string;
+      mediaType?: 'video' | 'audio';
       pos: number;
       duration?: number;
       updatedAt?: number;
@@ -150,10 +143,23 @@ const sectionBlocks = catalog.sections.map((sec) => ({
             'flex flex-col justify-between gap-2 rounded-xl border border-border bg-surface p-3.5 transition-all hover:-translate-y-px hover:border-accent sm:p-4';
           a.href = `${base}v/${encodeURIComponent(item.id)}`;
 
+          const headerRow = document.createElement('div');
+          headerRow.className = 'flex items-start justify-between gap-2';
+
           const titleEl = document.createElement('div');
-          titleEl.className = 'text-[0.94rem] font-semibold leading-snug break-words text-text';
+          titleEl.className = 'min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug break-words text-text';
           titleEl.textContent = item.title;
-          a.appendChild(titleEl);
+          headerRow.appendChild(titleEl);
+
+          if (item.mediaType === 'audio') {
+            const badge = document.createElement('span');
+            badge.className =
+              'mt-0.5 shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium leading-none text-accent';
+            badge.textContent = '音频';
+            headerRow.appendChild(badge);
+          }
+
+          a.appendChild(headerRow);
 
           const cat = item.catLabel || '';
           const ser = item.seriesLabel || '';
@@ -169,12 +175,13 @@ const sectionBlocks = catalog.sections.map((sec) => ({
             typeof item.duration === 'number' && Number.isFinite(item.duration) && item.duration > 0
               ? item.duration
               : 0;
+          const verb = item.mediaType === 'audio' ? '已听' : '已看';
           const metaEl = document.createElement('div');
           metaEl.className = 'text-[0.8rem] tabular-nums text-muted';
           metaEl.textContent =
             duration > 0
-              ? `已看 ${fmtTime(item.pos)} / ${fmtTime(duration)}`
-              : `已看 ${fmtTime(item.pos)}`;
+              ? `${verb} ${fmtTime(item.pos)} / ${fmtTime(duration)}`
+              : `${verb} ${fmtTime(item.pos)}`;
           a.appendChild(metaEl);
 
           if (duration > 0) {

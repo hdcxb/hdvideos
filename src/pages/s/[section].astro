@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import CategoryGrid from '../../components/CategoryGrid.astro';
+import {
+  catalog,
+  getSectionCategories,
+  getSectionItems,
+  formatCountLabel,
+  type Section,
+} from '../../lib/catalog';
+
+export function getStaticPaths() {
+  return catalog.sections.map((sec) => ({
+    params: { section: sec.key },
+    props: { section: sec },
+  }));
+}
+
+interface Props {
+  section: Section;
+}
+
+const { section } = Astro.props;
+const categories = getSectionCategories(section.key);
+const countLabel = formatCountLabel(getSectionItems(section.key));
+---
+
+<BaseLayout title={section.label}>
+  <Breadcrumb items={[{ label: section.label }]} />
+
+  <h1 class="mb-1 text-[1.25rem] font-bold leading-tight text-text sm:mb-1.5 sm:text-[1.45rem]">
+    {section.label}
+  </h1>
+  <p class="mb-4 text-[0.85rem] text-muted sm:text-[0.88rem]">
+    {section.desc} · {categories.length > 1 ? `${categories.length} 个分类 · ` : ''}共 {countLabel}
+  </p>
+
+  <CategoryGrid categories={categories} />
+</BaseLayout>

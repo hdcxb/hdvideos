@@ -1,0 +1,33 @@
+---
+import { BASE } from '../lib/url';
+
+export interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
+interface Props {
+  items: BreadcrumbItem[];
+}
+
+const { items } = Astro.props;
+const trail: BreadcrumbItem[] = [{ label: '首页', href: BASE }, ...items];
+---
+
+<nav
+  class="no-scrollbar mb-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-muted sm:mb-3.5 sm:text-[0.86rem]"
+  aria-label="面包屑"
+>
+  {trail.map((item, idx) => (
+    <>
+      {idx > 0 && <span aria-hidden="true">/</span>}
+      {item.href ? (
+        <a class="transition-colors hover:text-accent" href={item.href}>
+          {item.label}
+        </a>
+      ) : (
+        <span>{item.label}</span>
+      )}
+    </>
+  ))}
+</nav>

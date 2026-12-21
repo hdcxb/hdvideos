@@ -3,9 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
+import { SITE } from './site.config.mjs';
 
 const base = process.env.SITE_BASE || '/';
 const site = process.env.SITE_URL || 'https://hdcxb.github.io';
+const mediaUrl = new URL(SITE.jmyBaseUrl.replace(/\/+$/, ''));
 
 function flattenVideoRoutes() {
   return {
@@ -29,6 +31,14 @@ function flattenVideoRoutes() {
   };
 }
 
+const mediaProxy = {
+  '/__media': {
+    target: mediaUrl.origin,
+    changeOrigin: true,
+    rewrite: (p) => `${mediaUrl.pathname}${p.replace(/^\/__media/, '')}`,
+  },
+};
+
 export default defineConfig({
   site,
   base,
@@ -40,5 +50,11 @@ export default defineConfig({
   integrations: [flattenVideoRoutes()],
   vite: {
     plugins: [tailwindcss()],
+    server: {
+      proxy: mediaProxy,
+    },
+    preview: {
+      proxy: mediaProxy,
+    },
   },
 });

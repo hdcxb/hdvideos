@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PdfListRow from '../../../components/PdfListRow.astro';
 import { SITE } from '../../../../site.config.mjs';
 import {
   catalog,
@@ -7,6 +8,8 @@ import {
   sectionByKey,
   getCategorySeries,
   getSeriesVideos,
+  getVideoUrl,
+  formatCountLabel,
   type Series,
 } from '../../../lib/catalog';
 import { BASE, withBase } from '../../../lib/url';
@@ -28,6 +31,9 @@ const section = sectionByKey.get(category.section);
 const siblingSeries = getCategorySeries(category.slug);
 const videos = getSeriesVideos(series.slug);
 const notice = series.notice || category.notice;
+const isPureAudioCategory =
+  category.slug === 'audiobooks' || category.slug === 'mifa-audiobook';
+const showAudioDownload = category.slug === 'audiobooks';
 const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
 ---
 
@@ -78,7 +84,7 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
         {series.label}
       </h1>
       <p class="mb-4 text-[0.85rem] text-muted sm:text-[0.88rem]">
-        {category.label} · 共 {videos.length} 个视频
+        {category.label} · 共 {formatCountLabel(videos)}
       </p>
 
       {notice && (
@@ -123,6 +129,54 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
       >
         {videos.map((v, i) => {
           const showIndex = !hasLeadingNum(v.title);
+          if (v.mediaType === 'pdf') {
+            return <PdfListRow item={v} index={i} showIndex={showIndex} />;
+          }
+
+          const showAudioBadge = v.mediaType === 'audio' && !isPureAudioCategory;
+          const showSubBadge = v.mediaType === 'video' && Boolean(v.subtitlePath);
+          if (showAudioDownload && v.mediaType === 'audio') {
+            return (
+              <li
+                data-title={v.title.toLowerCase()}
+                class="flex flex-wrap items-center gap-2 px-3 py-2.5 transition-colors hover:bg-surface-subtle sm:flex-nowrap sm:gap-3 sm:px-3.5 sm:py-3"
+              >
+                <a
+                  class="flex min-w-0 flex-1 items-start gap-2.5 hover:text-accent sm:gap-3"
+                  href={withBase(`v/${v.id}`)}
+                >
+                  {showIndex && (
+                    <span class="w-7 shrink-0 pt-0.5 text-right text-[0.82rem] tabular-nums text-muted sm:w-8 sm:text-[0.85rem]">
+                      {i + 1}
+                    </span>
+                  )}
+                  <div class="min-w-0 flex-1">
+                    <div class="text-[0.93rem] leading-snug break-words sm:text-[0.95rem]">
+                      {v.title}
+                    </div>
+                  </div>
+                </a>
+                <div class="ml-auto flex shrink-0 items-center gap-1.5">
+                  <a
+                    href={withBase(`v/${v.id}`)}
+                    class="inline-flex h-8 items-center justify-center rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
+                  >
+                    播放
+                  </a>
+                  <button
+                    type="button"
+                    data-media-download
+                    data-mime="audio/mpeg"
+                    data-url={getVideoUrl(v)}
+                    data-filename={`${v.title}.mp3`}
+                    class="inline-flex h-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-bg px-2.5 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent disabled:cursor-wait disabled:opacity-65"
+                  >
+                    下载
+                  </button>
+                </div>
+              </li>
+            );
+          }
           return (
             <li data-title={v.title.toLowerCase()}>
               <a
@@ -137,6 +191,16 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
                 <div class="min-w-0 flex-1">
                   <div class="text-[0.93rem] leading-snug break-words sm:text-[0.95rem]">{v.title}</div>
                 </div>
+                {showAudioBadge && (
+                  <span class="mt-0.5 shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium leading-none text-accent">
+                    音频
+                  </span>
+                )}
+                {showSubBadge && (
+                  <span class="mt-0.5 shrink-0 rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted">
+                    字幕
+                  </span>
+                )}
               </a>
             </li>
           );
@@ -176,6 +240,10 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
   </div>
 
   <script>
+    import { bindMediaDownloadButtons } from '../../../lib/pdf';
+
+    bindMediaDownloadButtons();
+
     const list = document.getElementById('series-video-list')!;
     const rows = Array.from(list.querySelectorAll('li'));
     const pageSize = Number(list.dataset.pageSize || 40);

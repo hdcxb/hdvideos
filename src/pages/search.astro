@@ -1,27 +1,20 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumb from '../components/Breadcrumb.astro';
 import { catalog } from '../lib/catalog';
-import { BASE } from '../lib/url';
 ---
 
-<BaseLayout title="搜索视频">
-  <nav
-    class="no-scrollbar mb-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-muted sm:mb-3.5 sm:text-[0.86rem]"
-    aria-label="面包屑"
-  >
-    <a class="transition-colors hover:text-accent" href={BASE}>首页</a>
-    <span>/</span>
-    <span>搜索</span>
-  </nav>
+<BaseLayout title="全站搜索">
+  <Breadcrumb items={[{ label: '搜索' }]} />
 
   <h1 class="mb-1 text-[1.25rem] font-bold leading-tight text-text sm:mb-1.5 sm:text-[1.45rem]">
-    搜索视频
+    全站搜索
   </h1>
   <p class="mb-4 text-[0.85rem] text-muted sm:text-[0.88rem]">
-    支持在全部 {catalog.totalVideos} 个视频的标题、分类与分组名中即时筛选（空格分隔多个词）。
+    支持在全部 {catalog.totalItems} 项内容（{catalog.totalVideos} 视频、{catalog.totalAudios} 音频、{catalog.totalPdfs} 电子书）的标题、分类与分组名中即时筛选（空格分隔多个词）。
   </p>
 
-  <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
     <div class="relative w-full max-w-[520px] min-w-0">
       <svg
         width="16"
@@ -42,12 +35,30 @@ import { BASE } from '../lib/url';
         id="search-box"
         class="h-10 w-full rounded-lg border border-border bg-surface pr-3 pl-9 text-sm text-text placeholder:text-muted focus:border-accent focus:outline-2 focus:outline-accent/25"
         type="search"
-        placeholder="例如：寂止、慧灯禅修课 38、菩提心"
-        aria-label="搜索视频"
+        placeholder="例如：寂止、修心七要、慧灯之光"
+        aria-label="搜索全站"
         autocomplete="off"
       />
     </div>
     <span id="search-status" class="text-[0.85rem] text-muted"></span>
+  </div>
+
+  <div class="mb-3.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="类型筛选" id="type-filters">
+    {[
+      { key: 'all', label: '全部' },
+      { key: 'video', label: '视频' },
+      { key: 'audio', label: '音频' },
+      { key: 'pdf', label: '电子书' },
+    ].map((item, idx) => (
+      <button
+        type="button"
+        data-type={item.key}
+        aria-pressed={idx === 0 ? 'true' : 'false'}
+        class="search-type-btn cursor-pointer rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent"
+      >
+        {item.label}
+      </button>
+    ))}
   </div>
 
   <ul
@@ -68,13 +79,16 @@ import { BASE } from '../lib/url';
   </div>
 
   <script>
-    type IndexRow = [string, string, string, string, string, string];
+    type MediaKind = 'video' | 'audio' | 'pdf';
+    type FilterKind = 'all' | MediaKind;
+    type IndexRow = [string, string, string, string, string, string, MediaKind?];
 
     const input = document.getElementById('search-box') as HTMLInputElement;
     const status = document.getElementById('search-status')!;
     const list = document.getElementById('search-results')!;
     const moreWrap = document.getElementById('search-more')!;
     const moreBtn = document.getElementById('search-more-btn')!;
+    const typeBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.search-type-btn'));
 
     const base = document.documentElement.dataset.base || '/';
     const PAGE = 50;
@@ -83,6 +97,7 @@ import { BASE } from '../lib/url';
     let matched: IndexRow[] = [];
     let shown = 0;
     let searchSeq = 0;
+    let activeType: FilterKind = 'all';
 
     async function ensureIndex() {
       if (index) return index;
@@ -113,6 +128,16 @@ import { BASE } from '../lib/url';
         .replaceAll('"', '&quot;');
     }
 
+    function renderBadge(mediaType?: MediaKind): string {
+      if (mediaType === 'audio') {
+        return '<span class="mt-0.5 shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium leading-none text-accent">音频</span>';
+      }
+      if (mediaType === 'pdf') {
+        return '<span class="mt-0.5 shrink-0 rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted">PDF</span>';
+      }
+      return '';
+    }
+
     function renderSlice(reset = false) {
       if (reset) {
         list.innerHTML = '';
@@ -120,13 +145,13 @@ import { BASE } from '../lib/url';
       }
       if (!matched.length) {
         list.innerHTML =
-          '<li class="px-4 py-7 text-center text-[0.92rem] text-muted">没有找到匹配的视频</li>';
+          '<li class="px-4 py-7 text-center text-[0.92rem] text-muted">没有找到匹配的内容</li>';
         moreWrap.hidden = true;
         return;
       }
       const next = matched.slice(shown, shown + PAGE);
       const frag = document.createDocumentFragment();
-      next.forEach(([id, title, catLabel, serLabel], i) => {
+      next.forEach(([id, title, catLabel, serLabel, , , mediaType], i) => {
         const li = document.createElement('li');
         const sub = serLabel && serLabel !== catLabel ? `${catLabel} / ${serLabel}` : catLabel;
         li.innerHTML = `
@@ -136,6 +161,7 @@ import { BASE } from '../lib/url';
               <div class="text-[0.93rem] leading-snug break-words sm:text-[0.95rem]">${escapeHtml(title)}</div>
               <div class="mt-0.5 text-xs text-muted">${escapeHtml(sub)}</div>
             </div>
+            ${renderBadge(mediaType)}
           </a>`;
         frag.appendChild(li);
       });
@@ -145,15 +171,23 @@ import { BASE } from '../lib/url';
       moreBtn.textContent = `显示更多（剩余 ${matched.length - shown} 条）`;
     }
 
+    function updateTypeButtons() {
+      typeBtns.forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.type === activeType));
+      });
+    }
+
     async function runSearch(rawQuery: string) {
       const seq = ++searchSeq;
       const q = rawQuery.trim();
       const url = new URL(location.href);
       if (q) url.searchParams.set('q', q);
       else url.searchParams.delete('q');
+      if (activeType !== 'all') url.searchParams.set('type', activeType);
+      else url.searchParams.delete('type');
       history.replaceState(null, '', url);
 
-      if (!q) {
+      if (!q && activeType === 'all') {
         status.textContent = '';
         list.innerHTML =
           '<li class="px-4 py-7 text-center text-[0.92rem] text-muted">请输入关键词开始搜索</li>';
@@ -175,7 +209,10 @@ import { BASE } from '../lib/url';
       if (seq !== searchSeq) return;
 
       const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-      matched = data.filter(([, title, catLabel, serLabel]) => {
+      matched = data.filter(([, title, catLabel, serLabel, , , mediaType]) => {
+        const kind: MediaKind = mediaType || 'video';
+        if (activeType !== 'all' && kind !== activeType) return false;
+        if (!terms.length) return true;
         const hay = `${title} ${catLabel} ${serLabel}`.toLowerCase();
         return terms.every((t) => hay.includes(t));
       });
@@ -190,8 +227,24 @@ import { BASE } from '../lib/url';
     });
     moreBtn.addEventListener('click', () => renderSlice(false));
 
-    const initialQ = new URLSearchParams(location.search).get('q') || '';
-    if (initialQ) {
+    typeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = (btn.dataset.type || 'all') as FilterKind;
+        if (key === activeType) return;
+        activeType = key;
+        updateTypeButtons();
+        runSearch(input.value);
+      });
+    });
+
+    const params = new URLSearchParams(location.search);
+    const initialQ = params.get('q') || '';
+    const initialType = params.get('type') as FilterKind | null;
+    if (initialType && ['all', 'video', 'audio', 'pdf'].includes(initialType)) {
+      activeType = initialType;
+      updateTypeButtons();
+    }
+    if (initialQ || activeType !== 'all') {
       input.value = initialQ;
       runSearch(initialQ);
     }

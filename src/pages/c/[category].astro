@@ -1,10 +1,13 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PdfListRow from '../../components/PdfListRow.astro';
 import {
   catalog,
   sectionByKey,
   getCategorySeries,
+  getCategoryItems,
   getSeriesVideos,
+  formatCountLabel,
   type Category,
 } from '../../lib/catalog';
 import { BASE, withBase } from '../../lib/url';
@@ -23,9 +26,17 @@ interface Props {
 const { category } = Astro.props;
 const section = sectionByKey.get(category.section);
 const seriesList = getCategorySeries(category.slug);
+const categoryItems = getCategoryItems(category.slug);
 const singleSeries = seriesList.length === 1 ? seriesList[0] : null;
 const singleVideos = singleSeries ? getSeriesVideos(singleSeries.slug) : [];
+const isAllPdfGrouped =
+  seriesList.length > 1 &&
+  categoryItems.length > 0 &&
+  categoryItems.every((item) => item.mediaType === 'pdf');
 const notice = singleSeries?.notice || category.notice;
+const isPureAudioCategory =
+  category.slug === 'audiobooks' || category.slug === 'mifa-audiobook';
+const hasPdfRows = categoryItems.some((v) => v.mediaType === 'pdf');
 const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
 ---
 
@@ -46,7 +57,7 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
   </h1>
   <p class="mb-4 text-[0.85rem] text-muted sm:text-[0.88rem]">
     {seriesList.length > 1 ? `${seriesList.length} 个分组 · ` : ''}
-    共 {category.count} 个视频
+    共 {formatCountLabel(categoryItems)}
   </p>
 
   {notice && (
@@ -55,10 +66,35 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
     </div>
   )}
 
-  {singleSeries ? (
+  {isAllPdfGrouped ? (
+    <div class="grid gap-5">
+      {seriesList.map((ser) => {
+        const serItems = getSeriesVideos(ser.slug);
+        return (
+          <section>
+            <div class="mb-2 flex items-baseline justify-between gap-2">
+              <h2 class="text-[0.98rem] font-semibold text-text sm:text-[1.04rem]">{ser.label}</h2>
+              <span class="text-xs text-muted">{formatCountLabel(serItems)}</span>
+            </div>
+            <ul class="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface p-0">
+              {serItems.map((v, i) => (
+                <PdfListRow item={v} index={i} showIndex={!hasLeadingNum(v.title)} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  ) : singleSeries ? (
     <ul class="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface p-0">
       {singleVideos.map((v, i) => {
         const showIndex = !hasLeadingNum(v.title);
+        if (v.mediaType === 'pdf') {
+          return <PdfListRow item={v} index={i} showIndex={showIndex} />;
+        }
+
+        const showAudioBadge = v.mediaType === 'audio' && !isPureAudioCategory;
+        const showSubBadge = v.mediaType === 'video' && Boolean(v.subtitlePath);
         return (
           <li>
             <a
@@ -73,6 +109,16 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
               <div class="min-w-0 flex-1">
                 <div class="text-[0.93rem] leading-snug break-words sm:text-[0.95rem]">{v.title}</div>
               </div>
+              {showAudioBadge && (
+                <span class="mt-0.5 shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium leading-none text-accent">
+                  音频
+                </span>
+              )}
+              {showSubBadge && (
+                <span class="mt-0.5 shrink-0 rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted">
+                  字幕
+                </span>
+              )}
             </a>
           </li>
         );
@@ -88,9 +134,18 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
           <div class="text-[0.92rem] font-semibold leading-snug break-words text-text sm:text-[0.98rem]">
             {ser.label}
           </div>
-          <div class="text-[0.8rem] text-muted sm:text-[0.82rem]">{ser.count} 个视频</div>
+          <div class="text-[0.8rem] text-muted sm:text-[0.82rem]">
+            {formatCountLabel(getSeriesVideos(ser.slug))}
+          </div>
         </a>
       ))}
     </div>
+  )}
+
+  {hasPdfRows && (
+    <script>
+      import { bindMediaDownloadButtons } from '../../lib/pdf';
+      bindMediaDownloadButtons();
+    </script>
   )}
 </BaseLayout>

@@ -1,0 +1,27 @@
+---
+import { getCategoryItems, formatCountLabel, type Category } from '../lib/catalog';
+import { withBase } from '../lib/url';
+
+interface Props {
+  categories: Category[];
+}
+
+const { categories } = Astro.props;
+---
+
+<div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-3">
+  {categories.map((cat) => (
+    <a
+      class="flex flex-col justify-between gap-1.5 rounded-xl border border-border bg-surface p-3 transition-all hover:-translate-y-px hover:border-accent sm:gap-2 sm:p-4"
+      href={withBase(`c/${cat.slug}/`)}
+    >
+      <div class="text-[0.92rem] font-semibold leading-snug break-words text-text sm:text-[0.98rem]">
+        {cat.label}
+      </div>
+      <div class="text-[0.8rem] text-muted sm:text-[0.82rem]">
+        {cat.seriesSlugs.length > 1 ? `${cat.seriesSlugs.length} 个分组 · ` : ''}
+        {formatCountLabel(getCategoryItems(cat.slug), true)}
+      </div>
+    </a>
+  ))}
+</div>
