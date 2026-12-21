@@ -1,0 +1,35 @@
+---
+interface Props {
+  mediaNoun: string;
+  mediaUrl: string;
+  isMifa: boolean;
+}
+
+const { mediaNoun, mediaUrl, isMifa } = Astro.props;
+---
+
+<div
+  class="mt-2.5 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-warn-border bg-warn-bg px-3.5 py-2.5 text-[0.86rem] text-warn-text"
+  id="player-error"
+  hidden
+>
+  <span id="player-error-text">{mediaNoun}加载失败，可能是网络波动或直链暂时不可达。</span>
+  <div class="flex flex-wrap gap-2">
+    <button
+      type="button"
+      id="retry-video-btn"
+      class="inline-flex h-8 cursor-pointer items-center justify-center rounded-lg border border-warn-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
+    >
+      重新加载
+    </button>
+    <a
+      id="error-direct-link"
+      href={isMifa ? undefined : mediaUrl}
+      target="_blank"
+      rel="noopener"
+      class="inline-flex h-8 items-center justify-center rounded-lg border border-warn-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
+    >
+      新标签尝试直链
+    </a>
+  </div>
+</div>

@@ -48,7 +48,7 @@
     },
     {
       "key": "chanxiu-qa",
-      "label": "禅修问答",
+      "label": "禅修课问答",
       "desc": "慧灯禅修课各册问答",
       "count": 386,
       "categorySlugs": [
@@ -59,22 +59,14 @@
       ]
     },
     {
-      "key": "jingcui",
-      "label": "观想动画",
-      "desc": "修法观想动画短片",
-      "count": 4,
-      "categorySlugs": [
-        "animation"
-      ]
-    },
-    {
       "key": "downloads",
       "label": "资料下载",
-      "desc": "电子书与有声书在线预览及下载",
-      "count": 167,
+      "desc": "电子书、有声书与观修动画",
+      "count": 171,
       "categorySlugs": [
         "ebooks",
-        "audiobooks"
+        "audiobooks",
+        "animation"
       ]
     }
   ],
@@ -515,17 +507,6 @@
       "count": 112
     },
     {
-      "slug": "animation",
-      "section": "jingcui",
-      "label": "修法观想动画",
-      "dir": "课程视频/修法观想动画",
-      "notice": null,
-      "seriesSlugs": [
-        "s-f2577f"
-      ],
-      "count": 4
-    },
-    {
       "slug": "ebooks",
       "section": "downloads",
       "label": "电子书",
@@ -560,6 +541,17 @@
         "s-fcdcc4"
       ],
       "count": 151
+    },
+    {
+      "slug": "animation",
+      "section": "downloads",
+      "label": "观修动画",
+      "dir": "课程视频/修法观想动画",
+      "notice": null,
+      "seriesSlugs": [
+        "s-f2577f"
+      ],
+      "count": 4
     }
   ],
   "series": [
@@ -4873,7 +4865,7 @@
     {
       "slug": "s-f2577f",
       "catSlug": "animation",
-      "label": "修法观想动画",
+      "label": "观修动画",
       "dir": "修法观想动画",
       "isRoot": false,
       "notice": null,

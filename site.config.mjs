@@ -30,9 +30,8 @@ export const SITE = {
 export const TOP_SECTIONS = [
   { key: 'jiangtang', label: '慧灯讲堂', desc: '系统佛法讲座、修学与密法课程' },
   { key: 'wendao', label: '慧灯问道', desc: '分季问答节目' },
-  { key: 'chanxiu-qa', label: '禅修问答', desc: '慧灯禅修课各册问答' },
-  { key: 'jingcui', label: '观想动画', desc: '修法观想动画短片' },
-  { key: 'downloads', label: '资料下载', desc: '电子书与有声书下载' },
+  { key: 'chanxiu-qa', label: '禅修课问答', desc: '慧灯禅修课各册问答' },
+  { key: 'downloads', label: '资料下载', desc: '电子书、有声书与观修动画' },
 ];
 
 /**
@@ -64,9 +63,6 @@ export const CATEGORY_PRESETS = [
     notice: '本栏目有声书均注明了灌顶与听受条件，请确认符合条件后再收听。',
   },
 
-  // 视频精粹（观想动画）
-  { slug: 'animation', section: 'jingcui', dir: '课程视频/修法观想动画', label: '修法观想动画' },
-
   // 慧灯问道（倒序：第八季在前，贴近旧站）
   { slug: 'wendao-s8', section: 'wendao', dir: '慧灯问道/慧灯问道第八季', label: '第八季' },
   { slug: 'wendao-s7', section: 'wendao', dir: '慧灯问道/慧灯问道第七季', label: '第七季' },
@@ -85,7 +81,8 @@ export const CATEGORY_PRESETS = [
   { slug: 'qa-b3', section: 'chanxiu-qa', dir: '禅修问答/第三册', label: '第三册' },
   { slug: 'qa-b4', section: 'chanxiu-qa', dir: '禅修问答/第四册', label: '第四册' },
 
-  // 资料下载（合并电子书与有声书）
+  // 资料下载（电子书、有声书与观修动画）
   { slug: 'ebooks', section: 'downloads', dir: '资料下载/电子书', label: '电子书' },
   { slug: 'audiobooks', section: 'downloads', dir: '资料下载/有声书', label: '有声书' },
+  { slug: 'animation', section: 'downloads', dir: '课程视频/修法观想动画', label: '观修动画', flattenSeries: true },
 ];

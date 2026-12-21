@@ -1,0 +1,149 @@
+---
+import type { MediaItem } from '../lib/catalog';
+import { withBase, toDownloadUrl } from '../lib/url';
+
+interface Props {
+  seriesLabel: string;
+  totalCount: number;
+  currentIdx: number;
+  hasSubPanel: boolean;
+  subtitleUrl: string;
+  isPdf?: boolean;
+  pdfSiblings?: MediaItem[];
+  currentId?: string;
+}
+
+const {
+  seriesLabel,
+  totalCount,
+  currentIdx,
+  hasSubPanel,
+  subtitleUrl,
+  isPdf = false,
+  pdfSiblings,
+  currentId,
+} = Astro.props;
+---
+
+<aside
+  class:list={[
+    'flex flex-col overflow-hidden rounded-xl border border-border bg-surface lg:sticky lg:top-[74px] group-data-[theater=1]/layout:lg:static group-data-[theater=1]/layout:lg:max-h-[460px]',
+    hasSubPanel ? 'lg:h-[calc(100vh-90px)]' : 'lg:max-h-[calc(100vh-90px)]',
+  ]}
+  aria-label={hasSubPanel ? '字幕与选集' : '本组选集'}
+>
+  {hasSubPanel ? (
+    <div class="flex shrink-0 items-center justify-between gap-2 border-b border-border px-2.5">
+      <div class="flex items-center gap-1" role="tablist" aria-label="侧栏视图">
+        <button
+          type="button"
+          id="tab-subtitles"
+          role="tab"
+          aria-selected="true"
+          aria-controls="subtitle-panel"
+          class="cursor-pointer border-b-2 border-accent px-2.5 py-2.5 text-[0.88rem] font-semibold text-accent transition-colors aria-selected:border-accent aria-selected:text-accent aria-[selected=false]:border-transparent aria-[selected=false]:font-normal aria-[selected=false]:text-muted aria-[selected=false]:hover:text-text"
+        >
+          字幕
+        </button>
+        <button
+          type="button"
+          id="tab-episodes"
+          role="tab"
+          aria-selected="false"
+          aria-controls="episode-panel"
+          class="cursor-pointer border-b-2 border-transparent px-2.5 py-2.5 text-[0.88rem] text-muted transition-colors aria-selected:border-accent aria-selected:font-semibold aria-selected:text-accent aria-[selected=false]:hover:text-text"
+        >
+          选集 <span data-episode-counter class="ml-0.5 text-xs tabular-nums opacity-75">{currentIdx + 1}/{totalCount}</span>
+        </button>
+      </div>
+      <a
+        id="subtitle-download-link"
+        href={toDownloadUrl(subtitleUrl)}
+        download
+        target="_blank"
+        rel="noopener"
+        class="shrink-0 rounded px-1.5 py-1 text-xs text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
+      >
+        下载SRT
+      </a>
+    </div>
+  ) : (
+    <div class="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3.5 py-3">
+      <strong class="min-w-0 truncate text-[0.92rem] font-semibold text-text">
+        {seriesLabel}
+      </strong>
+      <div class="flex shrink-0 items-center gap-2">
+        <span data-episode-counter class="text-xs tabular-nums text-muted">
+          {currentIdx + 1} / {totalCount}
+        </span>
+        {totalCount > 8 && (
+          <button
+            type="button"
+            id="episode-expand-btn"
+            class="cursor-pointer rounded-lg border-0 bg-transparent px-1.5 py-0.5 text-xs font-medium text-accent lg:hidden"
+          >
+            展开
+          </button>
+        )}
+      </div>
+    </div>
+  )}
+
+  {hasSubPanel && (
+    <div id="subtitle-panel" role="tabpanel" aria-labelledby="tab-subtitles" class="flex min-h-0 flex-1 flex-col">
+      <div class="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border/60 px-3 py-2">
+        <button
+          type="button"
+          id="sub-timeline-btn"
+          aria-pressed="false"
+          class="cursor-pointer rounded-md border border-border bg-transparent px-2 py-1 text-xs text-muted transition-colors hover:text-text aria-pressed:border-accent/60 aria-pressed:bg-accent-soft aria-pressed:text-accent"
+        >
+          显示时间
+        </button>
+        <button
+          type="button"
+          id="sub-follow-btn"
+          aria-pressed="true"
+          class="cursor-pointer rounded-md border border-border bg-transparent px-2 py-1 text-xs text-muted transition-colors hover:text-text aria-pressed:border-accent/60 aria-pressed:bg-accent-soft aria-pressed:text-accent"
+        >
+          字幕跟随
+        </button>
+      </div>
+      <div
+        id="subtitle-list"
+        title="点击字幕跳转播放，双击空白处暂停/播放"
+        class="relative min-h-[160px] max-h-[420px] flex-1 overflow-y-auto px-2 py-2 lg:max-h-none"
+      >
+        <div class="flex min-h-[120px] items-center justify-center px-3 text-center text-xs text-muted">
+          正在加载字幕上下文...
+        </div>
+      </div>
+    </div>
+  )}
+
+  <div id="episode-panel" hidden={hasSubPanel} class="flex min-h-0 flex-1 flex-col">
+    <ul
+      class="relative m-0 grid max-h-[340px] list-none gap-0.5 overflow-y-auto p-1.5 lg:max-h-none"
+      id="episode-list"
+    >
+      {isPdf && pdfSiblings ? (
+        pdfSiblings.map((item) => {
+          const isCurrent = item.id === currentId;
+          return (
+            <li>
+              <a
+                class:list={['ep-item', isCurrent && 'ep-item-active active']}
+                href={withBase(`v/${item.id}`)}
+                aria-current={isCurrent ? 'true' : undefined}
+              >
+                <span class="min-w-0 flex-1">{item.title}</span>
+              </a>
+            </li>
+          );
+        })
+      ) : (
+        <li class="px-2.5 py-4 text-center text-xs text-muted">加载选集中...</li>
+      )}
+    </ul>
+  </div>
+</aside>

@@ -31,6 +31,32 @@ export default [
           varsIgnorePattern: '^_',
         },
       ],
+      'max-lines': [
+        'error',
+        {
+          max: 300,
+          skipBlankLines: true,
+          skipComments: true,
+        },
+      ],
+    },
+  },
+  // 历史存量超标文件冻结清单：仅警告，禁止继续膨胀，后续按需拆分
+  {
+    files: [
+      'scripts/sync-catalog.mjs',
+      'src/lib/media-controls.ts',
+      'src/lib/meditation-links.ts',
+    ],
+    rules: {
+      'max-lines': [
+        'warn',
+        {
+          max: 300,
+          skipBlankLines: true,
+          skipComments: true,
+        },
+      ],
     },
   },
 ];

@@ -1,0 +1,73 @@
+---
+import { getVideoUrl, type MediaItem } from '../lib/catalog';
+import { withBase, toDownloadUrl } from '../lib/url';
+import PlayIcon from './PlayIcon.astro';
+import MediaIcon from './MediaIcon.astro';
+
+interface RelatedQa {
+  catSlug: string;
+  seriesSlug: string;
+  catLabel: string;
+  seriesLabel: string;
+  count: number;
+}
+
+interface Props {
+  item: MediaItem;
+  index: number;
+  showIndex: boolean;
+  ext: string;
+  relatedQa?: RelatedQa | null;
+}
+
+const { item, index, showIndex, ext, relatedQa = null } = Astro.props;
+const mediaUrl = getVideoUrl(item);
+const filename = `${item.title}.${ext}`;
+---
+
+<li
+  data-title={item.title.toLowerCase()}
+  class="flex flex-wrap items-center gap-2 px-3 py-2.5 transition-colors hover:bg-surface-subtle sm:flex-nowrap sm:gap-3 sm:px-3.5 sm:py-3"
+>
+  <a
+    class="flex min-w-0 flex-1 items-start gap-2.5 hover:text-accent sm:gap-3"
+    href={withBase(`v/${item.id}`)}
+  >
+    {showIndex && (
+      <span class="w-7 shrink-0 pt-0.5 text-right text-[0.82rem] tabular-nums text-muted sm:w-8 sm:text-[0.85rem]">
+        {index + 1}
+      </span>
+    )}
+    <div class="min-w-0 flex-1">
+      <div class="text-[0.93rem] leading-snug break-words sm:text-[0.95rem]">
+        {item.title}
+      </div>
+    </div>
+  </a>
+  <div class="ml-auto flex shrink-0 items-center gap-1.5">
+    {relatedQa && (
+      <a
+        href={withBase(`c/${relatedQa.catSlug}/${relatedQa.seriesSlug}/`)}
+        title={`查看对应禅修课问答：${relatedQa.catLabel}《${relatedQa.seriesLabel}》`}
+        class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-border bg-bg px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+      >
+        问答 {relatedQa.count}
+      </a>
+    )}
+    <a
+      href={withBase(`v/${item.id}`)}
+      class="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
+    >
+      <PlayIcon size={12} class="shrink-0" />
+      <span>播放</span>
+    </a>
+    <a
+      href={toDownloadUrl(mediaUrl)}
+      download={filename}
+      class="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-bg px-2.5 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
+    >
+      <MediaIcon name="download" size={13} class="shrink-0" />
+      <span>下载</span>
+    </a>
+  </div>
+</li>

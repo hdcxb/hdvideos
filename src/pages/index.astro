@@ -46,7 +46,7 @@ const sectionBlocks = catalog.sections.map((sec) => ({
           class="h-10 w-full min-w-0 rounded-lg border border-border bg-bg pr-3 pl-9 text-sm text-text placeholder:text-muted focus:border-accent focus:outline-2 focus:outline-accent/25 sm:text-[0.92rem]"
           type="search"
           name="q"
-          placeholder="输入关键词搜索视频、音频或电子书（如：四圣谛、修心七要、慧灯之光）"
+          placeholder="搜索视频、音频或电子书"
           aria-label="搜索全站"
         />
       </div>
@@ -87,53 +87,14 @@ const sectionBlocks = catalog.sections.map((sec) => ({
   ))}
 
   <script>
-    interface RecentItem {
-      id: string;
-      title: string;
-      catLabel?: string;
-      seriesLabel?: string;
-      mediaType?: 'video' | 'audio';
-      pos: number;
-      duration?: number;
-      updatedAt?: number;
-    }
+    import { clearRecent, formatClockTime, readRecent } from '../lib/player-storage';
 
-    function fmtTime(sec: number) {
-      const s = Math.max(0, Math.floor(sec));
-      const h = Math.floor(s / 3600);
-      const m = Math.floor((s % 3600) / 60);
-      const r = s % 60;
-      const pad = (n: number) => String(n).padStart(2, '0');
-      return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
-    }
-
-    const RECENT_KEY = 'hdvideo:recent';
     const section = document.getElementById('continue-watching');
     const listEl = document.getElementById('continue-list');
     const clearBtn = document.getElementById('clear-recent-btn');
 
-    function loadRecent(): RecentItem[] {
-      try {
-        const raw = localStorage.getItem(RECENT_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) return [];
-        return parsed.filter(
-          (item): item is RecentItem =>
-            Boolean(item) &&
-            typeof item.id === 'string' &&
-            typeof item.title === 'string' &&
-            typeof item.pos === 'number' &&
-            Number.isFinite(item.pos) &&
-            item.pos > 0
-        );
-      } catch {
-        return [];
-      }
-    }
-
     if (section && listEl) {
-      const items = loadRecent().slice(0, 6);
+      const items = readRecent().filter((item) => item.pos > 0).slice(0, 6);
       if (items.length > 0) {
         const frag = document.createDocumentFragment();
         items.forEach((item) => {
@@ -180,8 +141,8 @@ const sectionBlocks = catalog.sections.map((sec) => ({
           metaEl.className = 'text-[0.8rem] tabular-nums text-muted';
           metaEl.textContent =
             duration > 0
-              ? `${verb} ${fmtTime(item.pos)} / ${fmtTime(duration)}`
-              : `${verb} ${fmtTime(item.pos)}`;
+              ? `${verb} ${formatClockTime(item.pos)} / ${formatClockTime(duration)}`
+              : `${verb} ${formatClockTime(item.pos)}`;
           a.appendChild(metaEl);
 
           if (duration > 0) {
@@ -202,11 +163,7 @@ const sectionBlocks = catalog.sections.map((sec) => ({
       }
 
       clearBtn?.addEventListener('click', () => {
-        try {
-          localStorage.removeItem(RECENT_KEY);
-        } catch {
-          // ignore storage errors
-        }
+        clearRecent();
         listEl.textContent = '';
         section.hidden = true;
       });

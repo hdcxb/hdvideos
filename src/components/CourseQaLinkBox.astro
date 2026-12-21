@@ -1,0 +1,122 @@
+---
+import type {
+  RelatedCourseGroup,
+  RelatedQaSeries,
+} from '../lib/meditation-links';
+import { withBase } from '../lib/url';
+
+interface Props {
+  qa?: RelatedQaSeries | null;
+  courses?: RelatedCourseGroup | null;
+  compact?: boolean;
+  class?: string;
+}
+
+const { qa = null, courses = null, compact = false, class: className = '' } = Astro.props;
+const hasCourses = Boolean(courses && courses.items.length > 0);
+---
+
+{qa && (
+  <a
+    href={withBase(`c/${qa.catSlug}/${qa.seriesSlug}/`)}
+    class:list={[
+      'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface transition-colors hover:border-accent hover:text-accent',
+      compact ? 'px-3 py-2.5' : 'px-3.5 py-3',
+      className,
+    ]}
+  >
+    <div class="flex min-w-0 flex-wrap items-center gap-2">
+      <span class="shrink-0 rounded bg-accent-soft px-2 py-0.5 text-[11px] font-medium leading-none text-accent">
+        禅修课问答
+      </span>
+      <span class="min-w-0 text-[0.88rem] font-medium break-words text-text">
+        {qa.catLabel}《{qa.seriesLabel}》
+      </span>
+      <span class="shrink-0 text-xs tabular-nums text-muted">共 {qa.count} 集</span>
+    </div>
+    <span class="shrink-0 text-xs font-medium text-accent">查看对应问答 →</span>
+  </a>
+)}
+
+{hasCourses && courses && (
+  <section
+    class:list={[
+      'rounded-xl border border-border bg-surface',
+      compact ? 'px-3 py-2.5' : 'px-3.5 py-3',
+      className,
+    ]}
+    aria-label="对应课程"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex min-w-0 items-center gap-2">
+        <span class="shrink-0 rounded bg-accent-soft px-2 py-0.5 text-[11px] font-medium leading-none text-accent">
+          对应课程
+        </span>
+        <span class="truncate text-xs text-muted">
+          {courses.primarySeries ? courses.primarySeries.seriesLabel : '站内对应法音'}
+        </span>
+      </div>
+      {courses.primarySeries && (
+        <a
+          href={withBase(`c/${courses.primarySeries.catSlug}/${courses.primarySeries.seriesSlug}/`)}
+          class="shrink-0 text-xs font-medium text-muted transition-colors hover:text-accent"
+        >
+          查看整册 →
+        </a>
+      )}
+    </div>
+
+    {courses.items.length === 1 ? (
+      (() => {
+        const item = courses.items[0];
+        const actionLabel = item.mediaType === 'audio' ? '前往收听 →' : '前往观看 →';
+        return (
+          <a
+            href={withBase(`v/${item.id}`)}
+            class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-bg px-3 py-2 transition-colors hover:border-accent hover:text-accent"
+          >
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <span class="min-w-0 text-[0.88rem] font-medium break-words text-text">
+                {item.title}
+              </span>
+              {item.isMifa ? (
+                <span class="shrink-0 rounded border border-warn-border bg-warn-bg px-1.5 py-0.5 text-[10px] font-medium leading-none text-warn-text">
+                  密法 · 需灌顶
+                </span>
+              ) : item.isAudiobook ? (
+                <span class="shrink-0 rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted">
+                  有声书
+                </span>
+              ) : item.mediaType === 'audio' ? (
+                <span class="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-accent">
+                  音频
+                </span>
+              ) : null}
+            </div>
+            <span class="shrink-0 text-xs font-medium text-accent">{actionLabel}</span>
+          </a>
+        );
+      })()
+    ) : (
+      <div class="mt-2 flex flex-wrap gap-1.5">
+        {courses.items.map((item) => (
+          <a
+            href={withBase(`v/${item.id}`)}
+            class="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-bg px-2.5 py-1.5 text-[0.84rem] leading-snug text-text transition-colors hover:border-accent hover:text-accent"
+          >
+            <span class="min-w-0 break-words">{item.title}</span>
+            {item.isMifa ? (
+              <span class="shrink-0 rounded border border-warn-border bg-warn-bg px-1.5 py-0.5 text-[10px] font-medium leading-none text-warn-text">
+                密法
+              </span>
+            ) : item.isAudiobook ? (
+              <span class="shrink-0 rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted">
+                有声书
+              </span>
+            ) : null}
+          </a>
+        ))}
+      </div>
+    )}
+  </section>
+)}

@@ -1,0 +1,39 @@
+---
+import MediaIcon from './MediaIcon.astro';
+import { toDownloadUrl } from '../lib/url';
+
+interface Props {
+  title: string;
+  mediaUrl: string;
+  sizeLabel: string;
+  sectionLabel?: string;
+  categoryLabel: string;
+}
+
+const { title, mediaUrl, sizeLabel, sectionLabel, categoryLabel } = Astro.props;
+---
+
+<div class="rounded-xl border border-border bg-surface p-5 sm:p-7">
+  <div class="mb-2 flex flex-wrap items-center gap-2">
+    <span class="rounded border border-border bg-surface-subtle px-2 py-0.5 text-xs font-medium text-muted">
+      PDF 电子书
+    </span>
+    {sizeLabel && (
+      <span class="text-xs tabular-nums text-muted">{sizeLabel}</span>
+    )}
+  </div>
+  <h1 class="m-0 text-[1.2rem] font-bold leading-snug break-words text-text sm:text-[1.4rem]">
+    {title}
+  </h1>
+  <p class="mt-1.5 mb-5 text-[0.88rem] text-muted">
+    {sectionLabel} · {categoryLabel}
+  </p>
+  <a
+    href={toDownloadUrl(mediaUrl)}
+    download={`${title}.pdf`}
+    class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-5 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+  >
+    <MediaIcon name="download" size={16} class="shrink-0" />
+    <span>下载 PDF</span>
+  </a>
+</div>

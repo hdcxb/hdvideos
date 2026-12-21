@@ -1,5 +1,7 @@
 ---
 import { getVideoUrl, formatFileSize, type MediaItem } from '../lib/catalog';
+import { toDownloadUrl } from '../lib/url';
+import MediaIcon from './MediaIcon.astro';
 
 interface Props {
   item: MediaItem;
@@ -35,13 +37,12 @@ const filename = `${item.title}.pdf`;
       )}
     </div>
   </div>
-  <button
-    type="button"
-    data-pdf-download
-    data-url={pdfUrl}
-    data-filename={filename}
-    class="ml-auto inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-bg px-3 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent disabled:cursor-wait disabled:opacity-65"
+  <a
+    href={toDownloadUrl(pdfUrl)}
+    download={filename}
+    class="ml-auto inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-bg px-3 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
   >
-    下载
-  </button>
+    <MediaIcon name="download" size={13} class="shrink-0" />
+    <span>下载</span>
+  </a>
 </li>

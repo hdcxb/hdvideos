@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Breadcrumb from '../components/Breadcrumb.astro';
 import { catalog } from '../lib/catalog';
+import { withBase } from '../lib/url';
 ---
 
 <BaseLayout title="全站搜索">
@@ -15,7 +16,7 @@ import { catalog } from '../lib/catalog';
   </p>
 
   <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
-    <div class="relative w-full max-w-[520px] min-w-0">
+    <form class="relative w-full max-w-[520px] min-w-0" action={withBase('search/')} method="get">
       <svg
         width="16"
         height="16"
@@ -35,11 +36,13 @@ import { catalog } from '../lib/catalog';
         id="search-box"
         class="h-10 w-full rounded-lg border border-border bg-surface pr-3 pl-9 text-sm text-text placeholder:text-muted focus:border-accent focus:outline-2 focus:outline-accent/25"
         type="search"
+        name="q"
         placeholder="例如：寂止、修心七要、慧灯之光"
         aria-label="搜索全站"
-        autocomplete="off"
+        autofocus
       />
-    </div>
+      <input type="hidden" id="search-type-input" name="type" disabled />
+    </form>
     <span id="search-status" class="text-[0.85rem] text-muted"></span>
   </div>
 
@@ -84,6 +87,7 @@ import { catalog } from '../lib/catalog';
     type IndexRow = [string, string, string, string, string, string, MediaKind?];
 
     const input = document.getElementById('search-box') as HTMLInputElement;
+    const typeInput = document.getElementById('search-type-input') as HTMLInputElement;
     const status = document.getElementById('search-status')!;
     const list = document.getElementById('search-results')!;
     const moreWrap = document.getElementById('search-more')!;
@@ -175,6 +179,8 @@ import { catalog } from '../lib/catalog';
       typeBtns.forEach((btn) => {
         btn.setAttribute('aria-pressed', String(btn.dataset.type === activeType));
       });
+      typeInput.disabled = activeType === 'all';
+      typeInput.value = activeType === 'all' ? '' : activeType;
     }
 
     async function runSearch(rawQuery: string) {
@@ -187,7 +193,9 @@ import { catalog } from '../lib/catalog';
       else url.searchParams.delete('type');
       history.replaceState(null, '', url);
 
-      if (!q && activeType === 'all') {
+      if (!q) {
+        matched = [];
+        shown = 0;
         status.textContent = '';
         list.innerHTML =
           '<li class="px-4 py-7 text-center text-[0.92rem] text-muted">请输入关键词开始搜索</li>';
@@ -212,7 +220,6 @@ import { catalog } from '../lib/catalog';
       matched = data.filter(([, title, catLabel, serLabel, , , mediaType]) => {
         const kind: MediaKind = mediaType || 'video';
         if (activeType !== 'all' && kind !== activeType) return false;
-        if (!terms.length) return true;
         const hay = `${title} ${catLabel} ${serLabel}`.toLowerCase();
         return terms.every((t) => hay.includes(t));
       });
@@ -244,9 +251,10 @@ import { catalog } from '../lib/catalog';
       activeType = initialType;
       updateTypeButtons();
     }
-    if (initialQ || activeType !== 'all') {
+    if (initialQ) {
       input.value = initialQ;
       runSearch(initialQ);
     }
+    input.focus();
   </script>
 </BaseLayout>

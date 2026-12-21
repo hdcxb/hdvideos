@@ -1,0 +1,50 @@
+---
+interface Props {
+  mediaNoun: string;
+  specificNotice?: string | null;
+  categoryHref: string;
+}
+
+const { mediaNoun, specificNotice, categoryHref } = Astro.props;
+---
+
+<div class="grid gap-3.5 p-4 text-text sm:p-6" id="mifa-gate">
+  <span class="inline-flex w-fit items-center rounded-full border border-warn-border bg-warn-bg px-2.5 py-0.5 text-xs font-semibold text-warn-text">
+    密法课程听受前确认
+  </span>
+  <h2 class="m-0 text-[1.08rem] font-bold leading-snug sm:text-[1.15rem]">
+    本{mediaNoun}需满足听受条件后方可播放
+  </h2>
+  {specificNotice && (
+    <div class="rounded-lg border border-warn-border bg-warn-bg px-3 py-2.5 text-[0.88rem] font-semibold leading-relaxed text-warn-text sm:text-[0.9rem]">
+      {specificNotice}
+    </div>
+  )}
+  <p class="m-0 text-[0.88rem] leading-relaxed text-muted sm:text-[0.9rem]">
+    本{mediaNoun}属于密法课程。密法对听受者有严格的灌顶与传承要求，未得受相应灌顶者请勿听受，以免犯盗法罪，后果自负。
+  </p>
+  <label class="flex cursor-pointer items-start gap-2.5 text-[0.88rem] select-none sm:text-[0.9rem]">
+    <input
+      type="checkbox"
+      id="mifa-confirm-check"
+      class="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
+    />
+    <span>我已了解上述听受条件，确认自己符合听受资格</span>
+  </label>
+  <div class="flex flex-wrap items-center gap-2.5">
+    <button
+      type="button"
+      id="mifa-confirm-btn"
+      disabled
+      class="inline-flex h-10 flex-1 cursor-pointer items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 sm:flex-initial"
+    >
+      确认并加载播放
+    </button>
+    <a
+      class="inline-flex h-10 flex-1 items-center justify-center rounded-lg border border-border bg-surface px-4 text-sm text-text transition-colors hover:border-accent hover:text-accent sm:flex-initial"
+      href={categoryHref}
+    >
+      返回密法目录
+    </a>
+  </div>
+</div>

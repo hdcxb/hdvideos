@@ -46,9 +46,13 @@ export default defineConfig({
   trailingSlash: 'ignore',
   build: {
     format: 'directory',
+    inlineStylesheets: 'never',
   },
   integrations: [flattenVideoRoutes()],
   vite: {
+    build: {
+      assetsInlineLimit: 0,
+    },
     plugins: [tailwindcss()],
     server: {
       proxy: mediaProxy,

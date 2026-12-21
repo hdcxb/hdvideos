@@ -39,10 +39,10 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
   const playedEl = q('played');
   const thumbEl = q('thumb');
   const hoverTimeEl = q('hover-time');
-  const rateWrap = q('rate-wrap');
-  const rateBtn = q<HTMLButtonElement>('rate-btn');
-  const rateMenu = q('rate-menu');
-  const rateItems = Array.from(rateMenu?.querySelectorAll<HTMLButtonElement>('button[data-rate]') || []);
+  const menuWrap = q('settings-wrap') || q('rate-wrap');
+  const menuBtn = q<HTMLButtonElement>('settings-btn') || q<HTMLButtonElement>('rate-btn');
+  const menuEl = q('settings-menu') || q('rate-menu');
+  const rateItems = Array.from(menuEl?.querySelectorAll<HTMLButtonElement>('button[data-rate]') || []);
   const muteBtn = q<HTMLButtonElement>('mute-btn');
   const iconVolOn = q('icon-vol-on');
   const iconVolOff = q('icon-vol-off');
@@ -58,7 +58,7 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
   let isHoveringControls = false;
   let hideControlsTimer: number | undefined;
 
-  const isRateMenuOpen = () => Boolean(rateMenu && !rateMenu.hidden);
+  const isMenuOpen = () => Boolean(menuEl && !menuEl.hidden);
   const isControlsVisible = () => root.dataset.visible !== '0';
 
   function setControlsVisible(visible: boolean) {
@@ -68,12 +68,12 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
   function scheduleHideControls() {
     if (!enableAutoHide) return;
     clearTimeout(hideControlsTimer);
-    if (media.paused || media.ended || isHoveringControls || isDraggingProgress || isRateMenuOpen()) {
+    if (media.paused || media.ended || isHoveringControls || isDraggingProgress || isMenuOpen()) {
       setControlsVisible(true);
       return;
     }
     hideControlsTimer = window.setTimeout(() => {
-      if (!media.paused && !isHoveringControls && !isDraggingProgress && !isRateMenuOpen()) {
+      if (!media.paused && !isHoveringControls && !isDraggingProgress && !isMenuOpen()) {
         setControlsVisible(false);
       }
     }, 2500);
@@ -162,7 +162,6 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
 
   function syncRate() {
     const rate = media.playbackRate || 1;
-    if (rateBtn) rateBtn.textContent = `${rate}×`;
     rateItems.forEach((btn) => {
       btn.setAttribute('aria-checked', String(Number(btn.dataset.rate) === rate));
     });
@@ -176,10 +175,10 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
     fsBtn.setAttribute('aria-label', isFs ? '退出全屏' : '全屏');
   }
 
-  function closeRateMenu() {
-    if (!rateMenu || rateMenu.hidden) return;
-    rateMenu.hidden = true;
-    rateBtn?.setAttribute('aria-expanded', 'false');
+  function closeMenu() {
+    if (!menuEl || menuEl.hidden) return;
+    menuEl.hidden = true;
+    menuBtn?.setAttribute('aria-expanded', 'false');
     scheduleHideControls();
   }
 
@@ -228,7 +227,7 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
       }
       const ratio = getRatioFromEvent(e);
       hoverTimeEl.textContent = formatTime(ratio * duration);
-      hoverTimeEl.style.left = `${ratio * 100}%`;
+      hoverTimeEl.style.left = `clamp(24px, ${ratio * 100}%, calc(100% - 24px))`;
       hoverTimeEl.hidden = false;
     };
 
@@ -268,6 +267,9 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
       isDraggingProgress = false;
       delete progressEl.dataset.dragging;
       progressEl.releasePointerCapture?.(e.pointerId);
+      if (hoverTimeEl && e.pointerType === 'touch') {
+        hoverTimeEl.hidden = true;
+      }
       scheduleHideControls();
     };
     progressEl.addEventListener('pointerup', endDrag);
@@ -291,13 +293,13 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
     });
   }
 
-  // Rate menu
-  rateBtn?.addEventListener('click', (e) => {
+  // Settings & rate menu
+  menuBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (!rateMenu) return;
-    const willOpen = rateMenu.hidden;
-    rateMenu.hidden = !willOpen;
-    rateBtn.setAttribute('aria-expanded', String(willOpen));
+    if (!menuEl) return;
+    const willOpen = menuEl.hidden;
+    menuEl.hidden = !willOpen;
+    menuBtn.setAttribute('aria-expanded', String(willOpen));
     if (enableAutoHide) {
       if (willOpen) {
         clearTimeout(hideControlsTimer);
@@ -312,13 +314,23 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
       const rate = Number(btn.dataset.rate);
       if (!speeds.includes(rate)) return;
       onRateSelect(rate);
-      closeRateMenu();
     });
+  });
+  menuEl?.addEventListener('click', (e) => {
+    const closeTrigger = (e.target as HTMLElement | null)?.closest('[data-vc="settings-close"]');
+    if (closeTrigger) {
+      closeMenu();
+    }
   });
   document.addEventListener('click', (e) => {
     const target = e.target as Node | null;
-    if (isRateMenuOpen() && target && !rateWrap?.contains(target)) {
-      closeRateMenu();
+    if (isMenuOpen() && target && !menuWrap?.contains(target)) {
+      closeMenu();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isMenuOpen()) {
+      closeMenu();
     }
   });
 
@@ -350,8 +362,8 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
     });
     media.addEventListener('click', () => {
       if (isLocked()) return;
-      if (isRateMenuOpen()) {
-        closeRateMenu();
+      if (isMenuOpen()) {
+        closeMenu();
         return;
       }
       if (lastPointerType === 'touch' && !isControlsVisible() && !media.paused) {
@@ -366,12 +378,19 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
       media.addEventListener('dblclick', onToggleFullscreen);
     }
 
-    root.addEventListener('pointerenter', () => {
+    root.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        showControlsTemporarily();
+      }
+    });
+    root.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'touch') return;
       isHoveringControls = true;
       clearTimeout(hideControlsTimer);
       setControlsVisible(true);
     });
-    root.addEventListener('pointerleave', () => {
+    root.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'touch') return;
       isHoveringControls = false;
       scheduleHideControls();
     });
@@ -380,8 +399,9 @@ export function bindMediaControls(options: BindMediaControlsOptions): void {
         showControlsTemporarily();
       }
     });
-    autoHideStage.addEventListener('pointerleave', () => {
-      if (!media.paused && !isDraggingProgress && !isRateMenuOpen()) {
+    autoHideStage.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'touch') return;
+      if (!media.paused && !isDraggingProgress && !isMenuOpen()) {
         clearTimeout(hideControlsTimer);
         setControlsVisible(false);
       }

@@ -1,5 +1,8 @@
 import catalogData from '../data/catalog.json';
 import { SITE } from '../../site.config.mjs';
+import { buildMediaUrl, encodeMediaPath } from './url';
+
+export { encodeMediaPath };
 
 export type MediaType = 'video' | 'audio' | 'pdf';
 
@@ -79,33 +82,12 @@ export const seriesBySlug = new Map(catalog.series.map((s) => [s.slug, s]));
 export const videoById = new Map(catalog.videos.map((v) => [v.id, v]));
 export const sectionByKey = new Map(catalog.sections.map((s) => [s.key, s]));
 
-export function encodeMediaPath(relPath: string): string {
-  return relPath
-    .split('/')
-    .map((seg) => encodeURIComponent(seg))
-    .join('/');
-}
-
 export function getMediaUrl(relPath: string): string {
-  return `${SITE.mediaBaseUrl.replace(/\/+$/, '')}/${encodeMediaPath(relPath)}`;
+  return buildMediaUrl(SITE.mediaBaseUrl, relPath);
 }
 
 export function getVideoUrl(video: MediaItem): string {
-  const rawBase = (video.mediaBase || SITE.mediaBaseUrl).replace(/\/+$/, '');
-  const u = new URL(rawBase);
-  const safeBasePath = u.pathname
-    .split('/')
-    .map((seg) => {
-      if (!seg) return '';
-      try {
-        return encodeURIComponent(decodeURIComponent(seg));
-      } catch {
-        return encodeURIComponent(seg);
-      }
-    })
-    .join('/')
-    .replace(/\/+$/, '');
-  return `${u.origin}${safeBasePath}/${encodeMediaPath(video.path)}`;
+  return buildMediaUrl(video.mediaBase || SITE.mediaBaseUrl, video.path);
 }
 
 export function formatFileSize(bytes?: number): string {

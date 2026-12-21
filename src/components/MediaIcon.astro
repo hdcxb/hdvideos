@@ -1,6 +1,6 @@
 ---
 interface Props {
-  name: 'pause' | 'vol-on' | 'vol-off' | 'fs-enter' | 'fs-exit' | 'seek-back' | 'seek-fwd';
+  name: 'download';
   size?: number;
   class?: string;
 }
@@ -8,51 +8,7 @@ interface Props {
 const { name, size = 18, class: className = '' } = Astro.props;
 ---
 
-{name === 'pause' && (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    aria-hidden="true"
-    class={className}
-  >
-    <rect x="5.6" y="4.7" width="4.6" height="14.6" rx="2.1" />
-    <rect x="13.8" y="4.7" width="4.6" height="14.6" rx="2.1" />
-  </svg>
-)}
-
-{name === 'seek-fwd' && (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    aria-hidden="true"
-    class={className}
-  >
-    <path d="M 2.7 16.5 C 2.3 13.8 2.3 10.2 2.7 7.5 C 2.95 6.0 4.2 5.3 5.3 6.0 C 7.5 7.2 9.4 8.9 10.9 10.3 C 12.0 11.1 12.0 12.9 10.9 13.7 C 9.4 15.1 7.5 16.8 5.3 18.0 C 4.2 18.7 2.95 18.0 2.7 16.5 Z" />
-    <path d="M 12.6 16.5 C 12.2 13.8 12.2 10.2 12.6 7.5 C 12.85 6.0 14.1 5.3 15.2 6.0 C 17.4 7.2 19.3 8.9 20.8 10.3 C 21.9 11.1 21.9 12.9 20.8 13.7 C 19.3 15.1 17.4 16.8 15.2 18.0 C 14.1 18.7 12.85 18.0 12.6 16.5 Z" />
-  </svg>
-)}
-
-{name === 'seek-back' && (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    aria-hidden="true"
-    class={className}
-  >
-    <g transform="translate(24 0) scale(-1 1)">
-      <path d="M 2.7 16.5 C 2.3 13.8 2.3 10.2 2.7 7.5 C 2.95 6.0 4.2 5.3 5.3 6.0 C 7.5 7.2 9.4 8.9 10.9 10.3 C 12.0 11.1 12.0 12.9 10.9 13.7 C 9.4 15.1 7.5 16.8 5.3 18.0 C 4.2 18.7 2.95 18.0 2.7 16.5 Z" />
-      <path d="M 12.6 16.5 C 12.2 13.8 12.2 10.2 12.6 7.5 C 12.85 6.0 14.1 5.3 15.2 6.0 C 17.4 7.2 19.3 8.9 20.8 10.3 C 21.9 11.1 21.9 12.9 20.8 13.7 C 19.3 15.1 17.4 16.8 15.2 18.0 C 14.1 18.7 12.85 18.0 12.6 16.5 Z" />
-    </g>
-  </svg>
-)}
-
-{name === 'vol-on' && (
+{name === 'download' && (
   <svg
     width={size}
     height={size}
@@ -65,75 +21,8 @@ const { name, size = 18, class: className = '' } = Astro.props;
     aria-hidden="true"
     class={className}
   >
-    <path
-      d="M11 5 6.5 9H3.8A1.3 1.3 0 0 0 2.5 10.3v3.4A1.3 1.3 0 0 0 3.8 15h2.7L11 19a.7.7 0 0 0 1.2-.5V5.5A.7.7 0 0 0 11 5Z"
-      fill="currentColor"
-      stroke="none"
-    />
-    <path d="M15.8 9.2a4.3 4.3 0 0 1 0 5.6" />
-    <path d="M18.6 6.8a7.8 7.8 0 0 1 0 10.4" />
-  </svg>
-)}
-
-{name === 'vol-off' && (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.9"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    class={className}
-  >
-    <path
-      d="M11 5 6.5 9H3.8A1.3 1.3 0 0 0 2.5 10.3v3.4A1.3 1.3 0 0 0 3.8 15h2.7L11 19a.7.7 0 0 0 1.2-.5V5.5A.7.7 0 0 0 11 5Z"
-      fill="currentColor"
-      stroke="none"
-    />
-    <path d="m16 9.5 5 5" />
-    <path d="m21 9.5-5 5" />
-  </svg>
-)}
-
-{name === 'fs-enter' && (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.9"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    class={className}
-  >
-    <path d="M4 9V6a2 2 0 0 1 2-2h3" />
-    <path d="M15 4h3a2 2 0 0 1 2 2v3" />
-    <path d="M20 15v3a2 2 0 0 1-2 2h-3" />
-    <path d="M9 20H6a2 2 0 0 1-2-2v-3" />
-  </svg>
-)}
-
-{name === 'fs-exit' && (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.9"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-    class={className}
-  >
-    <path d="M9 4v3a2 2 0 0 1-2 2H4" />
-    <path d="M20 9h-3a2 2 0 0 1-2-2V4" />
-    <path d="M15 20v-3a2 2 0 0 1 2-2h3" />
-    <path d="M4 15h3a2 2 0 0 1 2 2v3" />
+    <path d="M12 4v11" />
+    <path d="m7.5 11.5 4.5 4.5 4.5-4.5" />
+    <path d="M5 19.5h14" />
   </svg>
 )}

@@ -1,9 +1,17 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import PlayIcon from '../../components/PlayIcon.astro';
-import VideoControls from '../../components/VideoControls.astro';
-import AudioCard from '../../components/AudioCard.astro';
 import Breadcrumb, { type BreadcrumbItem } from '../../components/Breadcrumb.astro';
+import CourseQaLinkBox from '../../components/CourseQaLinkBox.astro';
+import MifaGate from '../../components/MifaGate.astro';
+import PdfDetailCard from '../../components/PdfDetailCard.astro';
+import PlayerErrorBar from '../../components/PlayerErrorBar.astro';
+import PlayerSidePanel from '../../components/PlayerSidePanel.astro';
+import { PLAYER_SHELL_CLASSES } from '../../constants/player';
+import { SITE } from '../../../site.config.mjs';
+import {
+  getRelatedQaForVideo,
+  getRelatedCoursesForVideo,
+} from '../../lib/meditation-links';
 import {
   catalog,
   categoryBySlug,
@@ -15,6 +23,7 @@ import {
   formatFileSize,
   type MediaItem,
 } from '../../lib/catalog';
+import type { PlayerConfig } from '../../lib/player/page-controller';
 import { withBase } from '../../lib/url';
 
 export function getStaticPaths() {
@@ -41,8 +50,8 @@ const isPdf = video.mediaType === 'pdf';
 const isAudio = video.mediaType === 'audio';
 const isVideo = video.mediaType === 'video';
 const mediaUrl = getVideoUrl(video);
-const audioUrl = isVideo && video.audioPath ? getMediaUrl(video.audioPath) : null;
-const subtitleUrl = isVideo && video.subtitlePath ? getMediaUrl(video.subtitlePath) : null;
+const audioUrl = isVideo && video.audioPath ? getMediaUrl(video.audioPath) : '';
+const subtitleUrl = isVideo && video.subtitlePath ? getMediaUrl(video.subtitlePath) : '';
 const sizeLabel = isPdf ? formatFileSize(video.size) : '';
 
 const notice = series.notice || category.notice;
@@ -57,22 +66,48 @@ const specificMifaNotice =
   (/灌顶|盗法/.test(series.label) && series.label.includes('_')
     ? series.label.slice(series.label.indexOf('_') + 1)
     : null);
-const isPureAudioCategory =
-  category.slug === 'audiobooks' || category.slug === 'mifa-audiobook';
 const mediaNoun = isAudio ? '音频' : '视频';
-const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
-const showNumbers = !siblings.some((item) => hasLeadingNum(item.title));
 const hasSubPanel = Boolean(subtitleUrl);
+const relatedQa = getRelatedQaForVideo(video.id);
+const relatedCourses = getRelatedCoursesForVideo(video);
 const breadcrumbs: BreadcrumbItem[] = [
   ...(section ? [{ label: section.label, href: withBase(`s/${section.key}/`) }] : []),
   { label: category.label, href: withBase(`c/${category.slug}/`) },
-  ...(!series.isRoot
+  ...(!series.isRoot && category.seriesSlugs.length > 1
     ? [{ label: series.label, href: withBase(`c/${category.slug}/${series.slug}/`) }]
     : []),
+  { label: video.title },
 ];
+
+const playerConfig: PlayerConfig | null = isPdf
+  ? null
+  : {
+      id: video.id,
+      title: video.title,
+      siteTitle: SITE.title,
+      mediaType: isAudio ? 'audio' : 'video',
+      catLabel: category.label,
+      seriesLabel: series.label,
+      seriesIsRoot: series.isRoot,
+      seriesJsonUrl: withBase(`data/series/${series.slug}.json`),
+      mediaUrl,
+      audioUrl,
+      subtitleUrl,
+      prevId: prevVideo?.id || '',
+      nextId: nextVideo?.id || '',
+      isMifa,
+    };
+const safeConfigJson = playerConfig
+  ? JSON.stringify(playerConfig).replace(/<\//g, '<\\/')
+  : '';
 ---
 
 <BaseLayout title={video.title}>
+  <Fragment slot="head">
+    {prevVideo && <link rel="prev" href={withBase(`v/${prevVideo.id}`)} />}
+    {nextVideo && <link rel="next" href={withBase(`v/${nextVideo.id}`)} />}
+  </Fragment>
+
   <Breadcrumb items={breadcrumbs} />
 
   {notice && (
@@ -87,89 +122,29 @@ const breadcrumbs: BreadcrumbItem[] = [
   >
     <div class="min-w-0">
       {isPdf ? (
-        <div class="rounded-xl border border-border bg-surface p-5 sm:p-7">
-          <div class="mb-2 flex flex-wrap items-center gap-2">
-            <span class="rounded border border-border bg-surface-subtle px-2 py-0.5 text-xs font-medium text-muted">
-              PDF 电子书
-            </span>
-            {sizeLabel && (
-              <span class="text-xs tabular-nums text-muted">{sizeLabel}</span>
-            )}
-          </div>
-          <h1 class="m-0 text-[1.2rem] font-bold leading-snug break-words text-text sm:text-[1.4rem]">
-            {video.title}
-          </h1>
-          <p class="mt-1.5 mb-5 text-[0.88rem] text-muted">
-            {section?.label} · {category.label}
-          </p>
-          <button
-            type="button"
-            data-pdf-download
-            data-url={mediaUrl}
-            data-filename={`${video.title}.pdf`}
-            class="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg bg-accent px-5 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-wait disabled:opacity-70"
-          >
-            下载 PDF
-          </button>
-        </div>
+        <PdfDetailCard
+          title={video.title}
+          mediaUrl={mediaUrl}
+          sizeLabel={sizeLabel}
+          sectionLabel={section?.label}
+          categoryLabel={category.label}
+        />
       ) : (
         <>
           <div
             id="player-shell"
             data-media-type={video.mediaType}
-            class:list={[
-              'relative',
-              isMifa
-                ? 'mx-0 w-full overflow-hidden rounded-xl border border-warn-border bg-surface'
-                : isAudio
-                  ? 'mx-0 w-full overflow-visible rounded-xl border border-border bg-surface p-4 sm:p-6'
-                  : '-mx-3 aspect-video w-auto overflow-hidden rounded-none bg-black sm:mx-0 sm:w-full sm:rounded-xl',
-            ]}
+            data-shell-mode={isMifa ? 'mifa' : isAudio ? 'audio' : 'video'}
+            class={PLAYER_SHELL_CLASSES}
           >
             {isMifa && (
-              <div class="grid gap-3.5 p-4 text-text sm:p-6" id="mifa-gate">
-                <span class="inline-flex w-fit items-center rounded-full border border-warn-border bg-warn-bg px-2.5 py-0.5 text-xs font-semibold text-warn-text">
-                  密法课程听受前确认
-                </span>
-                <h2 class="m-0 text-[1.08rem] font-bold leading-snug sm:text-[1.15rem]">
-                  本{mediaNoun}需满足听受条件后方可播放
-                </h2>
-                {specificMifaNotice && (
-                  <div class="rounded-lg border border-warn-border bg-warn-bg px-3 py-2.5 text-[0.88rem] font-semibold leading-relaxed text-warn-text sm:text-[0.9rem]">
-                    {specificMifaNotice}
-                  </div>
-                )}
-                <p class="m-0 text-[0.88rem] leading-relaxed text-muted sm:text-[0.9rem]">
-                  本{mediaNoun}属于密法课程。密法对听受者有严格的灌顶与传承要求，未得受相应灌顶者请勿听受，以免犯盗法罪，后果自负。
-                </p>
-                <label class="flex cursor-pointer items-start gap-2.5 text-[0.88rem] select-none sm:text-[0.9rem]">
-                  <input
-                    type="checkbox"
-                    id="mifa-confirm-check"
-                    class="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
-                  />
-                  <span>我已了解上述听受条件，确认自己符合听受资格</span>
-                </label>
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    id="mifa-confirm-btn"
-                    disabled
-                    class="inline-flex h-10 flex-1 cursor-pointer items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45 sm:flex-initial"
-                  >
-                    确认并加载播放
-                  </button>
-                  <a
-                    class="inline-flex h-10 flex-1 items-center justify-center rounded-lg border border-border bg-surface px-4 text-sm text-text transition-colors hover:border-accent hover:text-accent sm:flex-initial"
-                    href={withBase(`c/${category.slug}/`)}
-                  >
-                    返回密法目录
-                  </a>
-                </div>
-              </div>
+              <MifaGate
+                mediaNoun={mediaNoun}
+                specificNotice={specificMifaNotice}
+                categoryHref={withBase(`c/${category.slug}/`)}
+              />
             )}
 
-            <!-- Keyboard HUD toast -->
             <div
               id="player-hud"
               hidden
@@ -178,115 +153,50 @@ const breadcrumbs: BreadcrumbItem[] = [
               class="pointer-events-none absolute top-4 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/75 px-3.5 py-1.5 text-xs font-medium tracking-wide text-white backdrop-blur-sm sm:text-sm"
             ></div>
 
-            {isAudio ? (
-              <AudioCard
-                hidden={isMifa}
-                eyebrow={`${category.label}${!series.isRoot ? ` · ${series.label}` : ''}`}
-                title={video.title}
+            <div
+              id="resume-bar"
+              hidden
+              data-open="0"
+              role="status"
+              aria-live="polite"
+              class="vc-resume-toast pointer-events-auto absolute bottom-12 left-3 z-20 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-full border border-white/15 bg-black/78 py-1 pr-1.5 pl-3 text-xs text-white shadow-lg backdrop-blur-md transition-[opacity,transform] duration-200 ease-[var(--ease-out)] data-[open=0]:pointer-events-none data-[open=0]:translate-y-1 data-[open=0]:opacity-0 sm:bottom-14 sm:left-3.5 group-data-[shell-mode=audio]/shell:top-2.5 group-data-[shell-mode=audio]/shell:bottom-auto group-data-[shell-mode=audio]/shell:left-1/2 group-data-[shell-mode=audio]/shell:-translate-x-1/2"
+            >
+              <span id="resume-text" class="truncate font-medium tabular-nums"></span>
+              <button
+                type="button"
+                id="restart-btn"
+                class="vc-btn shrink-0 cursor-pointer rounded-full border-0 bg-white/18 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors duration-150 ease-[var(--ease-out)] hover:bg-white/28 focus-visible:outline-2 focus-visible:outline-white/85"
               >
+                从头播放
+              </button>
+            </div>
+
+            {isAudio ? (
+              <div id="audio-card-slot" hidden={isMifa}>
                 <audio
                   id="player"
                   class="hidden"
                   preload="metadata"
                   src={isMifa ? undefined : mediaUrl}
-                  data-src={mediaUrl}
-                  data-video-id={video.id}
-                  data-video-title={video.title}
-                  data-cat-label={category.label}
-                  data-series-label={series.label}
-                  data-media-type="audio"
-                  data-prev-url={prevVideo ? withBase(`v/${prevVideo.id}`) : ''}
-                  data-next-url={nextVideo ? withBase(`v/${nextVideo.id}`) : ''}
-                  data-is-mifa={isMifa ? '1' : '0'}
-                  data-subtitle-url=""
                 ></audio>
-              </AudioCard>
+              </div>
             ) : (
-              <>
-                <div id="video-stage" hidden={isMifa} class="relative h-full w-full">
-                  <video
-                    id="player"
-                    class="block h-full w-full"
-                    preload="metadata"
-                    playsinline
-                    src={isMifa ? undefined : mediaUrl}
-                    data-src={mediaUrl}
-                    data-video-id={video.id}
-                    data-video-title={video.title}
-                    data-cat-label={category.label}
-                    data-series-label={series.label}
-                    data-media-type="video"
-                    data-prev-url={prevVideo ? withBase(`v/${prevVideo.id}`) : ''}
-                    data-next-url={nextVideo ? withBase(`v/${nextVideo.id}`) : ''}
-                    data-is-mifa={isMifa ? '1' : '0'}
-                    data-audio-url={audioUrl || ''}
-                    data-subtitle-url={subtitleUrl || ''}
-                  ></video>
-                  <VideoControls />
-                </div>
-
-                {audioUrl && (
-                  <AudioCard
-                    hidden={true}
-                    eyebrow="纯音频播放中"
-                    eyebrowMuted={`· ${category.label}`}
-                    title={video.title}
-                  >
-                    <audio
-                      id="audio-player"
-                      class="hidden"
-                      preload="none"
-                      data-src={audioUrl}
-                    ></audio>
-                  </AudioCard>
-                )}
-              </>
+              <div id="video-stage" hidden={isMifa} class="relative h-full w-full">
+                <video
+                  id="player"
+                  class="block h-full w-full"
+                  preload="metadata"
+                  playsinline
+                  src={isMifa ? undefined : mediaUrl}
+                ></video>
+              </div>
             )}
           </div>
 
-          <div
-            class="mt-2.5 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-warn-border bg-warn-bg px-3.5 py-2.5 text-[0.86rem] text-warn-text"
-            id="player-error"
-            hidden
-          >
-            <span id="player-error-text">{mediaNoun}加载失败，可能是网络波动或直链暂时不可达。</span>
-            <div class="flex flex-wrap gap-2">
-              <button
-                type="button"
-                id="retry-video-btn"
-                class="inline-flex h-8 cursor-pointer items-center justify-center rounded-lg border border-warn-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
-              >
-                重新加载
-              </button>
-              <a
-                id="error-direct-link"
-                href={isMifa ? undefined : mediaUrl}
-                target="_blank"
-                rel="noopener"
-                class="inline-flex h-8 items-center justify-center rounded-lg border border-warn-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
-              >
-                新标签尝试直链
-              </a>
-            </div>
-          </div>
-
-          <div
-            class="mt-2.5 flex items-center justify-between gap-2.5 rounded-xl bg-accent-soft px-3.5 py-2 text-[0.84rem] text-accent"
-            id="resume-bar"
-            hidden
-          >
-            <span id="resume-text"></span>
-            <button
-              type="button"
-              id="restart-btn"
-              class="inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
-            >
-              从头播放
-            </button>
-          </div>
+          <PlayerErrorBar mediaNoun={mediaNoun} mediaUrl={mediaUrl} isMifa={isMifa} />
 
           <div class="mt-3 mb-2 flex flex-wrap items-center gap-2 sm:mt-4">
-            <h1 class="text-[1.12rem] font-bold leading-snug break-words text-text sm:text-[1.28rem]">
+            <h1 id="video-title" class="text-[1.12rem] font-bold leading-snug break-words text-text sm:text-[1.28rem]">
               {video.title}
             </h1>
             {isAudio && (
@@ -296,1341 +206,31 @@ const breadcrumbs: BreadcrumbItem[] = [
             )}
           </div>
 
-          <!-- Minimal borderless utility bar -->
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 py-2.5">
-            <label class="inline-flex cursor-pointer items-center gap-2.5 text-[0.88rem] text-text select-none">
-              <input type="checkbox" id="autonext-toggle" class="peer sr-only" />
-              <span
-                class="relative h-5 w-9 shrink-0 rounded-full bg-border transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:top-0.5 after:left-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-xs after:transition-transform after:content-[''] peer-checked:after:translate-x-4"
-                aria-hidden="true"
-              ></span>
-              <span>播完自动下一集</span>
-            </label>
-
-            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              {audioUrl && (
-                <button
-                  type="button"
-                  id="mode-toggle-btn"
-                  aria-pressed="false"
-                  hidden={isMifa}
-                  class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent"
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.9"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
-                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z" />
-                    <path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
-                  </svg>
-                  <span id="mode-toggle-label">纯音频</span>
-                </button>
-              )}
-
-              {isAudio && (
-                <button
-                  type="button"
-                  id="audio-download-btn"
-                  data-media-download
-                  data-mime="audio/mpeg"
-                  data-url={mediaUrl}
-                  data-filename={`${video.title}.mp3`}
-                  hidden={isMifa}
-                  class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent disabled:cursor-wait disabled:opacity-65"
-                >
-                  下载音频
-                </button>
-              )}
-
-              {isVideo && (
-                <button
-                  type="button"
-                  id="theater-btn"
-                  title="影院模式 (T)"
-                  aria-pressed="false"
-                  class="hidden h-8 cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2 text-xs text-muted transition-colors hover:bg-surface-subtle hover:text-text lg:inline-flex"
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.9"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
-                  </svg>
-                  <span id="theater-label">影院</span>
-                </button>
-              )}
-
-              <a
-                id="direct-link-btn"
-                href={isMifa ? undefined : mediaUrl}
-                data-href={mediaUrl}
-                hidden={isMifa}
-                target="_blank"
-                rel="noopener"
-                class="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[0.82rem] text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M14 5h5v5" />
-                  <path d="M10 14 19 5" />
-                  <path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" />
-                </svg>
-                <span>原链接</span>
-              </a>
-            </div>
-          </div>
-
-          <!-- Prev / Next -->
-          <div class="mt-3 grid grid-cols-2 gap-2.5">
-            <a
-              class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent aria-disabled:pointer-events-none aria-disabled:opacity-40"
-              href={prevVideo ? withBase(`v/${prevVideo.id}`) : undefined}
-              aria-disabled={prevVideo ? undefined : 'true'}
-            >
-              <span aria-hidden="true">←</span>
-              <span>上一集</span>
-            </a>
-            <a
-              class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent aria-disabled:pointer-events-none aria-disabled:opacity-40"
-              href={nextVideo ? withBase(`v/${nextVideo.id}`) : undefined}
-              aria-disabled={nextVideo ? undefined : 'true'}
-            >
-              <span>下一集</span>
-              <span aria-hidden="true">→</span>
-            </a>
-          </div>
-
-          <!-- Desktop subtle keyboard shortcut hint -->
-          <div
-            class="mt-3 hidden flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted lg:flex"
-            aria-label="快捷键提示"
-          >
-            <span class="-mr-2 shrink-0">快捷键：</span>
-            <span class="inline-flex items-center gap-1 whitespace-nowrap">
-              <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">Space/K</kbd>
-              播放暂停
-            </span>
-            <span class="inline-flex items-center gap-1 whitespace-nowrap">
-              <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">J/L</kbd>
-              ±10秒
-            </span>
-            <span class="inline-flex items-center gap-1 whitespace-nowrap">
-              <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">←/→</kbd>
-              ±5秒
-            </span>
-            <span class="inline-flex items-center gap-1 whitespace-nowrap">
-              <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">↑/↓</kbd>
-              音量
-            </span>
-            <span class="inline-flex items-center gap-1 whitespace-nowrap">
-              <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">&lt;/&gt;</kbd>
-              倍速
-            </span>
-            <span class="inline-flex items-center gap-1 whitespace-nowrap">
-              <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">M</kbd>
-              静音
-            </span>
-            {isVideo && (
-              <>
-                <span class="inline-flex items-center gap-1 whitespace-nowrap">
-                  <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">T</kbd>
-                  影院
-                </span>
-                <span class="inline-flex items-center gap-1 whitespace-nowrap">
-                  <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">F</kbd>
-                  全屏
-                </span>
-              </>
-            )}
-            <span class="inline-flex items-center gap-1 whitespace-nowrap">
-              <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">0-9</kbd>
-              跳转
-            </span>
-            <span class="inline-flex items-center gap-1 whitespace-nowrap">
-              <kbd class="rounded border border-border bg-surface px-1.5 py-0.5 font-sans leading-none">Shift+P/N</kbd>
-              上/下集
-            </span>
+          <div id="course-qa-slot" data-qa-dynamic={relatedCourses ? '0' : '1'}>
+            <CourseQaLinkBox qa={relatedQa} courses={relatedCourses} class="mt-3" />
           </div>
         </>
       )}
     </div>
 
-    <!-- Side Panel: Subtitle + Episodes (or Episodes only) -->
-    <aside
-      class:list={[
-        'flex flex-col overflow-hidden rounded-xl border border-border bg-surface lg:sticky lg:top-[74px] group-data-[theater=1]/layout:lg:static group-data-[theater=1]/layout:lg:max-h-[460px]',
-        hasSubPanel ? 'lg:h-[calc(100vh-90px)]' : 'lg:max-h-[calc(100vh-90px)]',
-      ]}
-      aria-label={hasSubPanel ? '字幕与选集' : '本组选集'}
-    >
-      {hasSubPanel ? (
-        <div class="flex shrink-0 items-center justify-between gap-2 border-b border-border px-2.5">
-          <div class="flex items-center gap-1" role="tablist" aria-label="侧栏视图">
-            <button
-              type="button"
-              id="tab-subtitles"
-              role="tab"
-              aria-selected="true"
-              aria-controls="subtitle-panel"
-              class="cursor-pointer border-b-2 border-accent px-2.5 py-2.5 text-[0.88rem] font-semibold text-accent transition-colors aria-selected:border-accent aria-selected:text-accent aria-[selected=false]:border-transparent aria-[selected=false]:font-normal aria-[selected=false]:text-muted aria-[selected=false]:hover:text-text"
-            >
-              字幕
-            </button>
-            <button
-              type="button"
-              id="tab-episodes"
-              role="tab"
-              aria-selected="false"
-              aria-controls="episode-panel"
-              class="cursor-pointer border-b-2 border-transparent px-2.5 py-2.5 text-[0.88rem] text-muted transition-colors aria-selected:border-accent aria-selected:font-semibold aria-selected:text-accent aria-[selected=false]:hover:text-text"
-            >
-              选集 <span class="ml-0.5 text-xs tabular-nums opacity-75">{idx + 1}/{siblings.length}</span>
-            </button>
-          </div>
-          <a
-            href={subtitleUrl!}
-            download
-            target="_blank"
-            rel="noopener"
-            class="shrink-0 rounded px-1.5 py-1 text-xs text-muted transition-colors hover:bg-surface-subtle hover:text-accent"
-          >
-            下载SRT
-          </a>
-        </div>
-      ) : (
-        <div class="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3.5 py-3">
-          <strong class="min-w-0 truncate text-[0.92rem] font-semibold text-text">
-            {series.label}
-          </strong>
-          <div class="flex shrink-0 items-center gap-2">
-            <span class="text-xs tabular-nums text-muted">
-              {idx + 1} / {siblings.length}
-            </span>
-            {siblings.length > 8 && (
-              <button
-                type="button"
-                id="episode-expand-btn"
-                class="cursor-pointer rounded-lg border-0 bg-transparent px-1.5 py-0.5 text-xs font-medium text-accent lg:hidden"
-              >
-                展开
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {hasSubPanel && (
-        <div id="subtitle-panel" role="tabpanel" aria-labelledby="tab-subtitles" class="flex min-h-0 flex-1 flex-col">
-          <div class="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border/60 px-3 py-2">
-            <button
-              type="button"
-              id="sub-timeline-btn"
-              aria-pressed="false"
-              class="cursor-pointer rounded-md border border-border bg-transparent px-2 py-1 text-xs text-muted transition-colors hover:text-text aria-pressed:border-accent/60 aria-pressed:bg-accent-soft aria-pressed:text-accent"
-            >
-              显示时间
-            </button>
-            <button
-              type="button"
-              id="sub-follow-btn"
-              aria-pressed="true"
-              class="cursor-pointer rounded-md border border-border bg-transparent px-2 py-1 text-xs text-muted transition-colors hover:text-text aria-pressed:border-accent/60 aria-pressed:bg-accent-soft aria-pressed:text-accent"
-            >
-              字幕跟随
-            </button>
-          </div>
-          <div
-            id="subtitle-list"
-            title="点击字幕跳转播放，双击空白处暂停/播放"
-            class="relative min-h-[160px] max-h-[420px] flex-1 overflow-y-auto px-2 py-2 lg:max-h-none"
-          >
-            <div class="flex min-h-[120px] items-center justify-center px-3 text-center text-xs text-muted">
-              正在加载字幕上下文...
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div
-        id="episode-panel"
-        hidden={hasSubPanel}
-        class="flex min-h-0 flex-1 flex-col"
-      >
-        <ul
-          class="relative m-0 grid max-h-[340px] list-none gap-0.5 overflow-y-auto p-1.5 lg:max-h-none"
-          id="episode-list"
-        >
-          {siblings.map((item, i) => {
-            const isCurrent = item.id === video.id;
-            const showSiblingAudioBadge = item.mediaType === 'audio' && !isPureAudioCategory;
-            return (
-              <li>
-                <a
-                  class:list={[
-                    'flex items-start gap-2 rounded-lg px-2.5 py-2 text-[0.86rem] leading-snug break-words transition-colors',
-                    isCurrent
-                      ? 'active bg-accent-soft font-semibold text-accent'
-                      : 'text-text hover:bg-surface-subtle hover:text-accent',
-                  ]}
-                  href={withBase(`v/${item.id}`)}
-                  aria-current={isCurrent ? 'true' : undefined}
-                >
-                  {isCurrent ? (
-                    <span
-                      class="mt-[3px] inline-flex h-3.5 w-4 shrink-0 items-center justify-center text-accent"
-                      aria-hidden="true"
-                    >
-                      <PlayIcon size={12} />
-                    </span>
-                  ) : showNumbers ? (
-                    <span class="w-5 shrink-0 pt-[1px] text-right text-xs tabular-nums text-muted">
-                      {i + 1}
-                    </span>
-                  ) : null}
-                  <span class="min-w-0 flex-1">{item.title}</span>
-                  {showSiblingAudioBadge && (
-                    <span class="mt-0.5 shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-accent">
-                      音频
-                    </span>
-                  )}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </aside>
+    <PlayerSidePanel
+      seriesLabel={series.label}
+      totalCount={siblings.length}
+      currentIdx={idx}
+      hasSubPanel={hasSubPanel}
+      subtitleUrl={subtitleUrl}
+      isPdf={isPdf}
+      pdfSiblings={isPdf ? siblings : undefined}
+      currentId={video.id}
+    />
   </div>
 
+  {safeConfigJson && (
+    <script type="application/json" id="player-config" is:inline set:html={safeConfigJson}></script>
+  )}
+
   <script>
-    import { parseSRT, formatSrtTime, findCueIndex, type SubtitleCue } from '../../lib/srt';
-    import { bindMediaControls } from '../../lib/media-controls';
-    import {
-      bindMediaDownloadButtons,
-      resolveFetchableMediaUrl,
-    } from '../../lib/pdf';
-
-    bindMediaDownloadButtons();
-
-    interface RecentItem {
-      id: string;
-      title: string;
-      catLabel: string;
-      seriesLabel: string;
-      mediaType?: 'video' | 'audio';
-      pos: number;
-      duration: number;
-      updatedAt: number;
-    }
-
-    const storage = {
-      get(key: string): string | null {
-        try {
-          return localStorage.getItem(key);
-        } catch {
-          return null;
-        }
-      },
-      set(key: string, value: string): void {
-        try {
-          localStorage.setItem(key, value);
-        } catch {
-          // ignore storage quota / privacy mode errors
-        }
-      },
-      remove(key: string): void {
-        try {
-          localStorage.removeItem(key);
-        } catch {
-          // ignore storage errors
-        }
-      },
-    };
-
-    const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-
-    const layout = document.getElementById('player-layout');
-    const primaryMedia = document.getElementById('player') as HTMLMediaElement | null;
-    const videoStage = document.getElementById('video-stage');
-    const audioSwitchPlayer = document.getElementById('audio-player') as HTMLAudioElement | null;
-    const audioCard = document.getElementById('audio-card');
-    const modeToggleBtn = document.getElementById('mode-toggle-btn') as HTMLButtonElement | null;
-    const modeToggleLabel = document.getElementById('mode-toggle-label');
-    const playerShell = document.getElementById('player-shell');
-    const hud = document.getElementById('player-hud');
-    const autoNextEl = document.getElementById('autonext-toggle') as HTMLInputElement | null;
-    const theaterBtn = document.getElementById('theater-btn');
-    const theaterLabel = document.getElementById('theater-label');
-    const resumeBar = document.getElementById('resume-bar');
-    const resumeText = document.getElementById('resume-text');
-    const restartBtn = document.getElementById('restart-btn');
-    const errorBar = document.getElementById('player-error');
-    const errorText = document.getElementById('player-error-text');
-    const retryBtn = document.getElementById('retry-video-btn');
-    const errorDirectLink = document.getElementById('error-direct-link') as HTMLAnchorElement | null;
-    const directLinkBtn = document.getElementById('direct-link-btn') as HTMLAnchorElement | null;
-    const audioDownloadBtn = document.getElementById('audio-download-btn') as HTMLButtonElement | null;
-    const mifaGate = document.getElementById('mifa-gate');
-    const mifaCheck = document.getElementById('mifa-confirm-check') as HTMLInputElement | null;
-    const mifaConfirmBtn = document.getElementById('mifa-confirm-btn') as HTMLButtonElement | null;
-    const episodeList = document.getElementById('episode-list');
-    const episodeExpandBtn = document.getElementById('episode-expand-btn');
-    const activeItem = document.querySelector('#episode-list a.active');
-
-    // Subtitle panel DOM
-    const tabSubtitles = document.getElementById('tab-subtitles') as HTMLButtonElement | null;
-    const tabEpisodes = document.getElementById('tab-episodes') as HTMLButtonElement | null;
-    const subtitlePanel = document.getElementById('subtitle-panel');
-    const episodePanel = document.getElementById('episode-panel');
-    const subtitleList = document.getElementById('subtitle-list');
-    const subTimelineBtn = document.getElementById('sub-timeline-btn') as HTMLButtonElement | null;
-    const subFollowBtn = document.getElementById('sub-follow-btn') as HTMLButtonElement | null;
-
-    function scrollActiveEpisode() {
-      if (!episodeList || !(activeItem instanceof HTMLElement)) return;
-      const listRect = episodeList.getBoundingClientRect();
-      const itemRect = activeItem.getBoundingClientRect();
-      if (listRect.height === 0) return;
-      const targetTop =
-        episodeList.scrollTop +
-        (itemRect.top - listRect.top) -
-        episodeList.clientHeight / 2 +
-        itemRect.height / 2;
-      episodeList.scrollTop = Math.max(0, targetTop);
-    }
-    scrollActiveEpisode();
-
-    if (episodeList && episodeExpandBtn) {
-      let expanded = false;
-      episodeExpandBtn.addEventListener('click', () => {
-        expanded = !expanded;
-        episodeList.classList.toggle('max-h-[340px]', !expanded);
-        episodeList.classList.toggle('max-h-none', expanded);
-        episodeExpandBtn.textContent = expanded ? '收起' : '展开';
-      });
-    }
-
-    if (tabSubtitles && tabEpisodes && subtitlePanel && episodePanel) {
-      const selectTab = (tab: 'sub' | 'ep') => {
-        const showSub = tab === 'sub';
-        tabSubtitles.setAttribute('aria-selected', String(showSub));
-        tabEpisodes.setAttribute('aria-selected', String(!showSub));
-        subtitlePanel.hidden = !showSub;
-        episodePanel.hidden = showSub;
-        if (!showSub) {
-          requestAnimationFrame(scrollActiveEpisode);
-        }
-      };
-      tabSubtitles.addEventListener('click', () => selectTab('sub'));
-      tabEpisodes.addEventListener('click', () => selectTab('ep'));
-    }
-
-    function fmtTime(sec: number) {
-      const s = Math.max(0, Math.floor(sec));
-      const h = Math.floor(s / 3600);
-      const m = Math.floor((s % 3600) / 60);
-      const r = s % 60;
-      const pad = (n: number) => String(n).padStart(2, '0');
-      return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
-    }
-
-    function parseTimeToken(raw: string): number | null {
-      const s = raw.trim();
-      if (!s) return null;
-      const secMatch = s.match(/^(\d+(?:\.\d+)?)s?$/i);
-      if (secMatch) {
-        const val = Number(secMatch[1]);
-        return Number.isFinite(val) && val >= 0 ? val : null;
-      }
-      const clockMatch = s.match(/^(?:(\d+):)?(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/);
-      if (clockMatch) {
-        const h = clockMatch[1] ? Number(clockMatch[1]) : 0;
-        const m = Number(clockMatch[2]);
-        const sec = Number(clockMatch[3]);
-        const val = h * 3600 + m * 60 + sec;
-        return Number.isFinite(val) && val >= 0 ? val : null;
-      }
-      return null;
-    }
-
-    function parseTimeRange(url: URL): { start: number | null; end: number | null } {
-      let raw = url.searchParams.get('t');
-      if (raw === null && url.hash) {
-        const hashMatch = url.hash.match(/^#t=([^&]+)/i);
-        if (hashMatch) {
-          try {
-            raw = decodeURIComponent(hashMatch[1]);
-          } catch {
-            raw = hashMatch[1];
-          }
-        }
-      }
-      if (!raw) return { start: null, end: null };
-      const parts = raw.split(',');
-      const start = parseTimeToken(parts[0] ?? '');
-      let end = parts.length >= 2 ? parseTimeToken(parts[1] ?? '') : null;
-      if (start !== null && end !== null && end <= start) {
-        end = null;
-      }
-      return { start, end };
-    }
-
-    let hudTimer: number | undefined;
-    function showHud(text: string) {
-      if (!hud) return;
-      hud.textContent = text;
-      hud.hidden = false;
-      clearTimeout(hudTimer);
-      hudTimer = window.setTimeout(() => {
-        hud.hidden = true;
-      }, 950);
-    }
-
-    if (primaryMedia && autoNextEl) {
-      const vid = primaryMedia.dataset.videoId || '';
-      const vTitle = primaryMedia.dataset.videoTitle || '';
-      const catLabel = primaryMedia.dataset.catLabel || '';
-      const seriesLabel = primaryMedia.dataset.seriesLabel || '';
-      const baseMediaType = (primaryMedia.dataset.mediaType === 'audio' ? 'audio' : 'video') as
-        | 'video'
-        | 'audio';
-      const prevUrl = primaryMedia.dataset.prevUrl || '';
-      const nextUrl = primaryMedia.dataset.nextUrl || '';
-      const isMifa = primaryMedia.dataset.isMifa === '1';
-      const switchAudioUrl = primaryMedia.dataset.audioUrl || '';
-      const subtitleUrl = primaryMedia.dataset.subtitleUrl || '';
-      const videoSrc = primaryMedia.dataset.src || '';
-
-      const posKey = `hdvideo:pos:${vid}`;
-      const rateKey = 'hdvideo:rate';
-      const autoKey = 'hdvideo:autonext';
-      const recentKey = 'hdvideo:recent';
-      const theaterKey = 'hdvideo:theater';
-      const preferAudioKey = 'hdvideo:prefer-audio';
-      const subTimelineKey = 'hdvideo:sub-timeline';
-      const subFollowKey = 'hdvideo:sub-follow';
-
-      let gateLocked = isMifa;
-      let restored = false;
-      let isAudioMode = baseMediaType === 'audio';
-
-      const getActiveMedia = (): HTMLMediaElement =>
-        isAudioMode && baseMediaType === 'video' && audioSwitchPlayer
-          ? audioSwitchPlayer
-          : primaryMedia;
-
-      const mediaElements: HTMLMediaElement[] = audioSwitchPlayer
-        ? [primaryMedia, audioSwitchPlayer]
-        : [primaryMedia];
-
-      const url = new URL(location.href);
-      const wantAutoplay = url.searchParams.get('autoplay') === '1';
-      if (wantAutoplay) {
-        url.searchParams.delete('autoplay');
-        history.replaceState(null, '', url);
-      }
-      const { start: clipStart, end: clipEnd } = parseTimeRange(url);
-      const hasClipParam = clipStart !== null || clipEnd !== null;
-      let clipEndActive = clipEnd !== null;
-      let pendingClipSeek = clipStart !== null;
-
-      function applyShellStyle(audioStyle: boolean) {
-        if (!playerShell) return;
-        playerShell.classList.remove(
-          'overflow-hidden',
-          'overflow-visible',
-          'border-warn-border',
-          '-mx-3',
-          'aspect-video',
-          'w-auto',
-          'rounded-none',
-          'bg-black',
-          'sm:mx-0',
-          'sm:w-full',
-          'sm:rounded-xl',
-          'mx-0',
-          'w-full',
-          'rounded-xl',
-          'border',
-          'border-border',
-          'bg-surface',
-          'p-4',
-          'sm:p-6'
-        );
-        if (audioStyle) {
-          playerShell.classList.add(
-            'overflow-visible',
-            'mx-0',
-            'w-full',
-            'rounded-xl',
-            'border',
-            'border-border',
-            'bg-surface',
-            'p-4',
-            'sm:p-6'
-          );
-        } else {
-          playerShell.classList.add(
-            'overflow-hidden',
-            '-mx-3',
-            'aspect-video',
-            'w-auto',
-            'rounded-none',
-            'bg-black',
-            'sm:mx-0',
-            'sm:w-full',
-            'sm:rounded-xl'
-          );
-        }
-      }
-
-      // Theater mode (video only)
-      function setTheater(enabled: boolean, notify = false) {
-        if (!layout || baseMediaType !== 'video') return;
-        if (enabled) layout.dataset.theater = '1';
-        else delete layout.dataset.theater;
-        theaterBtn?.setAttribute('aria-pressed', String(enabled));
-        if (theaterLabel) theaterLabel.textContent = enabled ? '默认' : '影院';
-        storage.set(theaterKey, enabled ? '1' : '0');
-        if (notify) showHud(enabled ? '影院模式' : '默认视图');
-      }
-      if (baseMediaType === 'video' && storage.get(theaterKey) === '1') {
-        setTheater(true, false);
-      }
-      theaterBtn?.addEventListener('click', () => {
-        setTheater(layout?.dataset.theater !== '1', true);
-      });
-
-      function readRecent(): RecentItem[] {
-        const raw = storage.get(recentKey);
-        if (!raw) return [];
-        try {
-          const parsed = JSON.parse(raw);
-          return Array.isArray(parsed) ? parsed : [];
-        } catch {
-          return [];
-        }
-      }
-
-      function removeFromRecent(id: string) {
-        const next = readRecent().filter((item) => item && item.id !== id);
-        storage.set(recentKey, JSON.stringify(next));
-      }
-
-      function upsertRecent(pos: number, duration: number) {
-        const entry: RecentItem = {
-          id: vid,
-          title: vTitle,
-          catLabel,
-          seriesLabel,
-          mediaType: baseMediaType,
-          pos,
-          duration,
-          updatedAt: Date.now(),
-        };
-        const next = [entry, ...readRecent().filter((item) => item && item.id !== vid)].slice(0, 8);
-        storage.set(recentKey, JSON.stringify(next));
-      }
-
-      function getSavedRate(): number {
-        const r = Number(storage.get(rateKey) || '1');
-        return SPEEDS.includes(r) ? r : 1;
-      }
-
-      function applyPlaybackRate(rate: number) {
-        for (const el of mediaElements) {
-          el.defaultPlaybackRate = rate;
-          el.playbackRate = rate;
-        }
-      }
-
-      function stepRate(delta: number) {
-        const cur = getSavedRate();
-        let i = SPEEDS.indexOf(cur);
-        if (i === -1) i = SPEEDS.indexOf(1);
-        const nextIdx = Math.min(SPEEDS.length - 1, Math.max(0, i + delta));
-        const nextRate = SPEEDS[nextIdx];
-        applyPlaybackRate(nextRate);
-        storage.set(rateKey, String(nextRate));
-        showHud(`${nextRate}×`);
-      }
-
-      function saveProgress(force = false) {
-        if (gateLocked || !vid) return;
-        const m = getActiveMedia();
-        const duration = Number.isFinite(m.duration) && m.duration > 0 ? m.duration : 0;
-        const current = m.currentTime;
-        if (duration && current >= duration * 0.95) {
-          storage.remove(posKey);
-          removeFromRecent(vid);
-          return;
-        }
-        if (current > 10 || (force && current > 5)) {
-          const pos = Math.floor(current);
-          storage.set(posKey, String(pos));
-          upsertRecent(pos, Math.floor(duration));
-        }
-      }
-
-      function restoreProgress() {
-        if (restored || gateLocked) return;
-        restored = true;
-        const m = getActiveMedia();
-        applyPlaybackRate(getSavedRate());
-        const duration = Number.isFinite(m.duration) && m.duration > 0 ? m.duration : 0;
-        if (hasClipParam) {
-          const targetStart = clipStart !== null ? Math.min(clipStart, duration || clipStart) : 0;
-          m.currentTime = targetStart;
-          pendingClipSeek = false;
-          if (resumeBar && resumeText) {
-            if (clipStart !== null && clipEnd !== null) {
-              resumeText.textContent = `已定位至指定片段 ${fmtTime(targetStart)} - ${fmtTime(clipEnd)}（播至结束将自动暂停）`;
-            } else if (clipStart !== null) {
-              resumeText.textContent = `已定位至指定起始时间 ${fmtTime(targetStart)}`;
-            } else if (clipEnd !== null) {
-              resumeText.textContent = `已设定播至 ${fmtTime(clipEnd)} 自动暂停`;
-            }
-            resumeBar.hidden = false;
-          }
-        } else {
-          const saved = Number(storage.get(posKey) || '0');
-          if (Number.isFinite(saved) && saved > 5 && (!duration || saved < duration * 0.95)) {
-            m.currentTime = saved;
-            if (resumeBar && resumeText) {
-              resumeText.textContent = `已自动从上次位置 ${fmtTime(saved)} 续播`;
-              resumeBar.hidden = false;
-            }
-          }
-        }
-        if (wantAutoplay && !isMifa) {
-          m.play().catch(() => {});
-        }
-      }
-
-      // ---- Subtitle context panel ----
-      let cues: SubtitleCue[] = [];
-      let cueNodes: HTMLDivElement[] = [];
-      let currentCueIdx = -1;
-      let subLoaded = false;
-      let subLoading = false;
-      let subShowTimeline = storage.get(subTimelineKey) === '1';
-      let subFollow = storage.get(subFollowKey) !== '0';
-      let isUserScrolling = false;
-      let userScrollTimer: number | undefined;
-      let autoScrollUntil = 0;
-
-      function syncSubButtons() {
-        subTimelineBtn?.setAttribute('aria-pressed', String(subShowTimeline));
-        subFollowBtn?.setAttribute('aria-pressed', String(subFollow));
-      }
-
-      function scrollCueToView(index: number) {
-        const el = cueNodes[index];
-        if (!el || !subtitleList) return;
-        const containerHeight = subtitleList.clientHeight;
-        if (containerHeight === 0) return;
-        const target = el.offsetTop - containerHeight / 3 + el.offsetHeight / 3;
-        autoScrollUntil = Date.now() + 650;
-        subtitleList.scrollTo({
-          top: Math.max(0, target),
-          behavior: 'smooth',
-        });
-      }
-
-      function applyCueHighlight(nextIdx: number, allowScroll = true) {
-        if (nextIdx === currentCueIdx) return;
-        if (currentCueIdx >= 0 && cueNodes[currentCueIdx]) {
-          const prev = cueNodes[currentCueIdx];
-          prev.classList.remove('bg-accent-soft', 'text-accent', 'font-semibold');
-          prev.classList.add('hover:bg-surface-subtle');
-          prev.querySelector('.sub-time')?.classList.remove('font-bold', 'text-accent');
-        }
-        currentCueIdx = nextIdx;
-        if (nextIdx >= 0 && cueNodes[nextIdx]) {
-          const cur = cueNodes[nextIdx];
-          cur.classList.add('bg-accent-soft', 'text-accent', 'font-semibold');
-          cur.classList.remove('hover:bg-surface-subtle');
-          cur.querySelector('.sub-time')?.classList.add('font-bold', 'text-accent');
-          if (allowScroll && subFollow && !isUserScrolling) {
-            scrollCueToView(nextIdx);
-          }
-        }
-      }
-
-      function syncSubtitleToTime(time: number) {
-        if (!cues.length) return;
-        applyCueHighlight(findCueIndex(cues, time), true);
-      }
-
-      function renderSubtitles() {
-        if (!subtitleList) return;
-        subtitleList.textContent = '';
-        cueNodes = [];
-        currentCueIdx = -1;
-
-        if (!cues.length) {
-          const empty = document.createElement('div');
-          empty.className = 'flex min-h-[120px] items-center justify-center px-3 text-center text-xs text-muted';
-          empty.textContent = '字幕内容为空';
-          subtitleList.appendChild(empty);
-          return;
-        }
-
-        const wrap = document.createElement('div');
-        wrap.className = 'grid gap-0.5';
-        const frag = document.createDocumentFragment();
-
-        cues.forEach((cue) => {
-          const row = document.createElement('div');
-          row.className =
-            'flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-[0.9rem] leading-relaxed text-text transition-colors select-none hover:bg-surface-subtle';
-          row.title = '点击跳转到此处播放';
-
-          const timeEl = document.createElement('span');
-          timeEl.className =
-            'sub-time mt-0.5 shrink-0 rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] leading-tight text-muted tabular-nums';
-          timeEl.textContent = formatSrtTime(cue.startTime);
-          timeEl.hidden = !subShowTimeline;
-          row.appendChild(timeEl);
-
-          const textEl = document.createElement('span');
-          textEl.className = 'min-w-0 flex-1 whitespace-pre-line';
-          textEl.textContent = cue.text;
-          row.appendChild(textEl);
-
-          row.addEventListener('click', () => {
-            if (gateLocked) return;
-            const m = getActiveMedia();
-            m.currentTime = cue.start;
-            syncSubtitleToTime(cue.start);
-            m.play().catch(() => {});
-          });
-          row.addEventListener('dblclick', (e) => e.stopPropagation());
-
-          cueNodes.push(row);
-          frag.appendChild(row);
-        });
-
-        wrap.appendChild(frag);
-        subtitleList.appendChild(wrap);
-        syncSubtitleToTime(getActiveMedia().currentTime);
-      }
-
-      async function loadSubtitles() {
-        if (!subtitleUrl || !subtitleList || subLoaded || subLoading || gateLocked) return;
-        subLoading = true;
-        try {
-          const res = await fetch(resolveFetchableMediaUrl(subtitleUrl));
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const text = await res.text();
-          cues = parseSRT(text);
-          subLoaded = true;
-          renderSubtitles();
-        } catch {
-          subtitleList.textContent = '';
-          const box = document.createElement('div');
-          box.className = 'flex min-h-[140px] flex-col items-center justify-center gap-2 px-4 text-center text-xs leading-relaxed text-muted';
-          const msg = document.createElement('p');
-          msg.textContent = '字幕加载失败（可能是网络波动或当前域名未开启跨域访问）。';
-          box.appendChild(msg);
-          const dl = document.createElement('a');
-          dl.href = subtitleUrl;
-          dl.download = '';
-          dl.target = '_blank';
-          dl.rel = 'noopener';
-          dl.className =
-            'inline-flex h-8 items-center justify-center rounded-lg border border-border bg-surface px-3 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent';
-          dl.textContent = '下载 SRT 字幕';
-          box.appendChild(dl);
-          subtitleList.appendChild(box);
-        } finally {
-          subLoading = false;
-        }
-      }
-
-      if (subtitleUrl && subtitleList) {
-        syncSubButtons();
-        subTimelineBtn?.addEventListener('click', () => {
-          subShowTimeline = !subShowTimeline;
-          storage.set(subTimelineKey, subShowTimeline ? '1' : '0');
-          syncSubButtons();
-          subtitleList.querySelectorAll<HTMLElement>('.sub-time').forEach((el) => {
-            el.hidden = !subShowTimeline;
-          });
-        });
-        subFollowBtn?.addEventListener('click', () => {
-          subFollow = !subFollow;
-          storage.set(subFollowKey, subFollow ? '1' : '0');
-          syncSubButtons();
-          if (subFollow && !isUserScrolling && currentCueIdx >= 0) {
-            scrollCueToView(currentCueIdx);
-          }
-        });
-
-        const pauseAutoFollowTemporarily = () => {
-          isUserScrolling = true;
-          clearTimeout(userScrollTimer);
-          userScrollTimer = window.setTimeout(() => {
-            isUserScrolling = false;
-            if (subFollow && currentCueIdx >= 0) {
-              scrollCueToView(currentCueIdx);
-            }
-          }, 5000);
-        };
-        subtitleList.addEventListener('wheel', pauseAutoFollowTemporarily, { passive: true });
-        subtitleList.addEventListener('touchmove', pauseAutoFollowTemporarily, { passive: true });
-        subtitleList.addEventListener('scroll', () => {
-          if (Date.now() > autoScrollUntil) {
-            pauseAutoFollowTemporarily();
-          }
-        }, { passive: true });
-        subtitleList.addEventListener('dblclick', () => {
-          if (gateLocked) return;
-          const m = getActiveMedia();
-          if (m.paused) m.play().catch(() => {});
-          else m.pause();
-        });
-
-        if (!isMifa) {
-          loadSubtitles();
-        }
-      }
-
-      // ---- Video <-> Audio mode switch ----
-      function syncModeUI() {
-        const audioActive = isAudioMode && baseMediaType === 'video';
-        if (modeToggleBtn) {
-          modeToggleBtn.setAttribute('aria-pressed', String(audioActive));
-        }
-        if (modeToggleLabel) {
-          modeToggleLabel.textContent = audioActive ? '切回视频' : '纯音频';
-        }
-        if (errorText) {
-          const noun = isAudioMode ? '音频' : '视频';
-          errorText.textContent = `${noun}加载失败，可能是网络波动或直链暂时不可达。`;
-        }
-        const activeSrc = audioActive ? switchAudioUrl : videoSrc;
-        if (directLinkBtn && activeSrc && !gateLocked) {
-          directLinkBtn.href = activeSrc;
-        }
-        if (errorDirectLink && activeSrc && !gateLocked) {
-          errorDirectLink.href = activeSrc;
-        }
-      }
-
-      function switchMode(toAudio: boolean, notify = true) {
-        if (baseMediaType !== 'video' || !audioSwitchPlayer || !audioCard || !switchAudioUrl) return;
-        if (toAudio === isAudioMode) return;
-
-        const prevMedia = getActiveMedia();
-        const savedTime = Number.isFinite(prevMedia.currentTime) ? prevMedia.currentTime : 0;
-        const wasPlaying = !prevMedia.paused && !prevMedia.ended;
-        const savedMuted = prevMedia.muted;
-        const savedVolume = prevMedia.volume;
-        const savedRate = getSavedRate();
-
-        prevMedia.pause();
-        if (errorBar) errorBar.hidden = true;
-
-        isAudioMode = toAudio;
-        storage.set(preferAudioKey, toAudio ? '1' : '0');
-
-        if (toAudio) {
-          primaryMedia.hidden = true;
-          if (videoStage) videoStage.hidden = true;
-          audioCard.hidden = false;
-          applyShellStyle(true);
-          if (!audioSwitchPlayer.getAttribute('src')) {
-            audioSwitchPlayer.src = switchAudioUrl;
-            audioSwitchPlayer.load();
-          }
-        } else {
-          audioCard.hidden = true;
-          primaryMedia.hidden = false;
-          if (videoStage) videoStage.hidden = false;
-          applyShellStyle(false);
-          if (!primaryMedia.getAttribute('src') && videoSrc) {
-            primaryMedia.src = videoSrc;
-            primaryMedia.load();
-          }
-        }
-
-        const nextMedia = getActiveMedia();
-        nextMedia.muted = savedMuted;
-        nextMedia.volume = savedVolume;
-        applyPlaybackRate(savedRate);
-
-        const applyTargetState = () => {
-          if (savedTime > 0) {
-            const dur = Number.isFinite(nextMedia.duration) && nextMedia.duration > 0 ? nextMedia.duration : savedTime;
-            nextMedia.currentTime = Math.min(savedTime, dur);
-          }
-          if (wasPlaying) {
-            nextMedia.play().catch(() => {});
-          }
-        };
-
-        if (nextMedia.readyState >= 1) {
-          applyTargetState();
-        } else {
-          nextMedia.addEventListener('loadedmetadata', applyTargetState, { once: true });
-        }
-
-        syncModeUI();
-        if (notify) {
-          showHud(toAudio ? '已切换为纯音频模式' : '已切换为视频模式');
-        }
-      }
-
-      modeToggleBtn?.addEventListener('click', () => {
-        if (gateLocked) return;
-        switchMode(!isAudioMode, true);
-      });
-
-      // Restore auto-next & playback speed
-      applyPlaybackRate(getSavedRate());
-      autoNextEl.checked = storage.get(autoKey) === '1';
-      autoNextEl.addEventListener('change', () => {
-        storage.set(autoKey, autoNextEl.checked ? '1' : '0');
-      });
-
-      // Attach listeners to all media elements, gated by active media check
-      let lastSave = 0;
-      for (const el of mediaElements) {
-        el.addEventListener('loadedmetadata', () => {
-          if (el !== getActiveMedia()) return;
-          applyPlaybackRate(getSavedRate());
-        });
-        el.addEventListener('play', () => {
-          if (el !== getActiveMedia()) return;
-          applyPlaybackRate(getSavedRate());
-          if (pendingClipSeek && clipStart !== null && el.readyState >= 1) {
-            const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
-            el.currentTime = Math.min(clipStart, duration || clipStart);
-            pendingClipSeek = false;
-          }
-        });
-        el.addEventListener('seeking', () => {
-          if (el !== getActiveMedia()) return;
-          if (restored && clipEndActive && clipEnd !== null && el.currentTime > clipEnd + 0.5) {
-            clipEndActive = false;
-          }
-          syncSubtitleToTime(el.currentTime);
-        });
-        el.addEventListener('error', () => {
-          if (gateLocked || el !== getActiveMedia() || !el.getAttribute('src')) return;
-          if (errorBar) errorBar.hidden = false;
-        });
-        const clearError = () => {
-          if (el !== getActiveMedia()) return;
-          if (errorBar) errorBar.hidden = true;
-        };
-        el.addEventListener('canplay', clearError);
-        el.addEventListener('loadeddata', clearError);
-        el.addEventListener('timeupdate', () => {
-          if (el !== getActiveMedia()) return;
-          syncSubtitleToTime(el.currentTime);
-          if (clipEndActive && clipEnd !== null && !el.paused && el.currentTime >= clipEnd) {
-            clipEndActive = false;
-            el.pause();
-            if (Math.abs(el.currentTime - clipEnd) < 1.5) {
-              el.currentTime = clipEnd;
-            }
-            showHud(`已播至 ${fmtTime(clipEnd)}，点击播放可继续`);
-          }
-          const now = Date.now();
-          if (now - lastSave < 3000) return;
-          lastSave = now;
-          saveProgress(false);
-        });
-        el.addEventListener('pause', () => {
-          if (el !== getActiveMedia()) return;
-          saveProgress(true);
-        });
-        el.addEventListener('ended', () => {
-          if (el !== getActiveMedia()) return;
-          storage.remove(posKey);
-          removeFromRecent(vid);
-          if (autoNextEl.checked && nextUrl) {
-            location.href = `${nextUrl}?autoplay=1`;
-          }
-        });
-      }
-
-      window.addEventListener('pagehide', () => saveProgress(true));
-
-      function initializeActiveMedia(autoPlayAfterUnlock = false) {
-        const preferAudio =
-          baseMediaType === 'video' &&
-          Boolean(audioSwitchPlayer && switchAudioUrl) &&
-          storage.get(preferAudioKey) === '1';
-
-        if (preferAudio && audioSwitchPlayer && audioCard) {
-          isAudioMode = true;
-          primaryMedia.hidden = true;
-          if (videoStage) videoStage.hidden = true;
-          audioCard.hidden = false;
-          applyShellStyle(true);
-          if (!audioSwitchPlayer.getAttribute('src')) {
-            audioSwitchPlayer.src = switchAudioUrl;
-            audioSwitchPlayer.load();
-          }
-        } else {
-          isAudioMode = baseMediaType === 'audio';
-          if (baseMediaType === 'audio') {
-            if (audioCard) audioCard.hidden = false;
-            applyShellStyle(true);
-          } else {
-            primaryMedia.hidden = false;
-            if (videoStage) videoStage.hidden = false;
-            if (audioCard) audioCard.hidden = true;
-            applyShellStyle(false);
-          }
-          if (!primaryMedia.getAttribute('src') && videoSrc) {
-            primaryMedia.src = videoSrc;
-            primaryMedia.load();
-          }
-        }
-
-        if (modeToggleBtn && switchAudioUrl) modeToggleBtn.hidden = false;
-        if (audioDownloadBtn) audioDownloadBtn.hidden = false;
-        if (directLinkBtn) directLinkBtn.hidden = false;
-        syncModeUI();
-
-        const m = getActiveMedia();
-        const afterReady = () => {
-          restoreProgress();
-          if (autoPlayAfterUnlock) m.play().catch(() => {});
-        };
-        if (m.readyState >= 1) afterReady();
-        else m.addEventListener('loadedmetadata', afterReady, { once: true });
-
-        if (subtitleUrl) {
-          loadSubtitles();
-        }
-      }
-
-      if (!isMifa) {
-        initializeActiveMedia(false);
-      } else if (mifaCheck && mifaConfirmBtn) {
-        const syncMifaBtn = () => {
-          mifaConfirmBtn.disabled = !mifaCheck.checked;
-        };
-        syncMifaBtn();
-        window.addEventListener('pageshow', syncMifaBtn);
-        mifaCheck.addEventListener('change', syncMifaBtn);
-        mifaConfirmBtn.addEventListener('click', () => {
-          if (!mifaCheck.checked) return;
-          gateLocked = false;
-          if (mifaGate) mifaGate.hidden = true;
-          initializeActiveMedia(true);
-        });
-      }
-
-      restartBtn?.addEventListener('click', () => {
-        if (gateLocked) return;
-        const m = getActiveMedia();
-        clipEndActive = false;
-        pendingClipSeek = false;
-        m.currentTime = 0;
-        storage.remove(posKey);
-        removeFromRecent(vid);
-        if (resumeBar) resumeBar.hidden = true;
-        m.play().catch(() => {});
-      });
-
-      retryBtn?.addEventListener('click', () => {
-        if (gateLocked) return;
-        const m = getActiveMedia();
-        if (errorBar) errorBar.hidden = true;
-        m.load();
-        m.play().catch(() => {});
-      });
-
-      // ---- Custom media controls (video & audio) ----
-      function toggleFullscreen() {
-        if (baseMediaType !== 'video' || isAudioMode) return;
-        if (document.fullscreenElement) {
-          document.exitFullscreen?.().catch(() => {});
-          return;
-        }
-        const targetShell = playerShell as (HTMLElement & { requestFullscreen?: () => Promise<void> }) | null;
-        if (targetShell?.requestFullscreen) {
-          targetShell.requestFullscreen().catch(() => {});
-        } else {
-          const webkitVideo = primaryMedia as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
-          webkitVideo.webkitEnterFullscreen?.();
-        }
-      }
-
-      const handleRateSelect = (rate: number) => {
-        applyPlaybackRate(rate);
-        storage.set(rateKey, String(rate));
-        showHud(`${rate}×`);
-      };
-
-      const vcRoot = document.getElementById('video-controls');
-      if (baseMediaType === 'video' && vcRoot && videoStage && primaryMedia instanceof HTMLVideoElement) {
-        bindMediaControls({
-          media: primaryMedia,
-          root: vcRoot,
-          speeds: SPEEDS,
-          isLocked: () => gateLocked,
-          formatTime: fmtTime,
-          onRateSelect: handleRateSelect,
-          onHud: showHud,
-          autoHideStage: videoStage,
-          onToggleFullscreen: toggleFullscreen,
-        });
-      }
-
-      const acRoot = document.getElementById('audio-controls');
-      const targetAudioEl = baseMediaType === 'audio' ? primaryMedia : audioSwitchPlayer;
-      if (acRoot && targetAudioEl) {
-        bindMediaControls({
-          media: targetAudioEl,
-          root: acRoot,
-          speeds: SPEEDS,
-          isLocked: () => gateLocked,
-          formatTime: fmtTime,
-          onRateSelect: handleRateSelect,
-          onHud: showHud,
-        });
-      }
-
-      // Keyboard shortcuts
-      document.addEventListener('keydown', (e) => {
-        if (gateLocked || e.ctrlKey || e.metaKey || e.altKey) return;
-        const target = e.target as HTMLElement | null;
-        const inMediaControls = Boolean(
-          target && (vcRoot?.contains(target) || acRoot?.contains(target))
-        );
-        if (
-          target &&
-          ((['INPUT', 'TEXTAREA', 'SELECT', 'A'].includes(target.tagName) ||
-            target.isContentEditable) ||
-            (target.tagName === 'BUTTON' && (!inMediaControls || e.code === 'Space' || e.key === 'Enter')))
-        ) {
-          return;
-        }
-        const m = getActiveMedia();
-        const isMediaFocused = target?.tagName === 'VIDEO' || target?.tagName === 'AUDIO';
-        const duration = Number.isFinite(m.duration) && m.duration > 0 ? m.duration : 0;
-
-        if (e.shiftKey && (e.key === 'N' || e.key === 'n')) {
-          if (nextUrl) {
-            e.preventDefault();
-            location.href = `${nextUrl}?autoplay=1`;
-          }
-          return;
-        }
-        if (e.shiftKey && (e.key === 'P' || e.key === 'p')) {
-          if (prevUrl) {
-            e.preventDefault();
-            location.href = `${prevUrl}?autoplay=1`;
-          }
-          return;
-        }
-
-        if (e.key === '<' || (e.shiftKey && e.code === 'Comma')) {
-          e.preventDefault();
-          stepRate(-1);
-          return;
-        }
-        if (e.key === '>' || (e.shiftKey && e.code === 'Period')) {
-          e.preventDefault();
-          stepRate(1);
-          return;
-        }
-
-        if (!isMediaFocused) {
-          if (e.code === 'Space') {
-            e.preventDefault();
-            if (m.paused) m.play().catch(() => {});
-            else m.pause();
-            return;
-          }
-          if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            m.currentTime = Math.max(0, m.currentTime - 5);
-            showHud('-5秒');
-            return;
-          }
-          if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            m.currentTime = Math.min(duration || Infinity, m.currentTime + 5);
-            showHud('+5秒');
-            return;
-          }
-          if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            m.muted = false;
-            m.volume = Math.min(1, Math.round((m.volume + 0.05) * 100) / 100);
-            showHud(`音量 ${Math.round(m.volume * 100)}%`);
-            return;
-          }
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            m.volume = Math.max(0, Math.round((m.volume - 0.05) * 100) / 100);
-            showHud(`音量 ${Math.round(m.volume * 100)}%`);
-            return;
-          }
-        }
-
-        const key = e.key.toLowerCase();
-        if (key === 'k') {
-          e.preventDefault();
-          if (m.paused) m.play().catch(() => {});
-          else m.pause();
-        } else if (key === 'j') {
-          e.preventDefault();
-          m.currentTime = Math.max(0, m.currentTime - 10);
-          showHud('-10秒');
-        } else if (key === 'l') {
-          e.preventDefault();
-          m.currentTime = Math.min(duration || Infinity, m.currentTime + 10);
-          showHud('+10秒');
-        } else if (key === 'm') {
-          e.preventDefault();
-          m.muted = !m.muted;
-          showHud(m.muted ? '已静音' : '取消静音');
-        } else if (key === 'f' && baseMediaType === 'video' && !isAudioMode) {
-          e.preventDefault();
-          toggleFullscreen();
-        } else if (key === 't' && baseMediaType === 'video') {
-          e.preventDefault();
-          setTheater(layout?.dataset.theater !== '1', true);
-        } else if (!e.shiftKey && /^[0-9]$/.test(e.key) && duration > 0) {
-          e.preventDefault();
-          const pct = Number(e.key) * 10;
-          m.currentTime = (duration * pct) / 100;
-          showHud(`跳转到 ${pct}%`);
-        }
-      });
-    }
+    import { initPlayerPage } from '../../lib/player/page-controller';
+    initPlayerPage();
   </script>
 </BaseLayout>

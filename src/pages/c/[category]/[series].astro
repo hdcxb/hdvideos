@@ -1,6 +1,13 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Breadcrumb, { type BreadcrumbItem } from '../../../components/Breadcrumb.astro';
 import PdfListRow from '../../../components/PdfListRow.astro';
+import DownloadableMediaRow from '../../../components/DownloadableMediaRow.astro';
+import CourseQaLinkBox from '../../../components/CourseQaLinkBox.astro';
+import {
+  getRelatedCoursesForQaSeries,
+  getRelatedQaForVideo,
+} from '../../../lib/meditation-links';
 import { SITE } from '../../../../site.config.mjs';
 import {
   catalog,
@@ -8,11 +15,10 @@ import {
   sectionByKey,
   getCategorySeries,
   getSeriesVideos,
-  getVideoUrl,
   formatCountLabel,
   type Series,
 } from '../../../lib/catalog';
-import { BASE, withBase } from '../../../lib/url';
+import { withBase } from '../../../lib/url';
 
 export function getStaticPaths() {
   return catalog.series.map((ser) => ({
@@ -33,25 +39,20 @@ const videos = getSeriesVideos(series.slug);
 const notice = series.notice || category.notice;
 const isPureAudioCategory =
   category.slug === 'audiobooks' || category.slug === 'mifa-audiobook';
-const showAudioDownload = category.slug === 'audiobooks';
+const showMediaDownload = category.slug === 'audiobooks' || category.slug === 'animation';
 const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
+const relatedCourses = category.slug.startsWith('qa-')
+  ? getRelatedCoursesForQaSeries(series.slug)
+  : null;
+const breadcrumbs: BreadcrumbItem[] = [
+  ...(section ? [{ label: section.label, href: withBase(`s/${section.key}/`) }] : []),
+  { label: category.label, href: withBase(`c/${category.slug}/`) },
+  { label: series.label },
+];
 ---
 
 <BaseLayout title={`${series.label} · ${category.label}`}>
-  <nav
-    class="no-scrollbar mb-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs text-muted sm:mb-3.5 sm:text-[0.86rem]"
-    aria-label="面包屑"
-  >
-    <a class="transition-colors hover:text-accent" href={BASE}>首页</a>
-    <span>/</span>
-    <span>{section?.label}</span>
-    <span>/</span>
-    <a class="transition-colors hover:text-accent" href={withBase(`c/${category.slug}/`)}>
-      {category.label}
-    </a>
-    <span>/</span>
-    <span>{series.label}</span>
-  </nav>
+  <Breadcrumb items={breadcrumbs} />
 
   <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-5">
     <aside
@@ -91,6 +92,10 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
         <div class="my-3 mb-4 rounded-xl border border-warn-border bg-warn-bg px-3.5 py-2.5 text-[0.88rem] leading-relaxed text-warn-text">
           {notice}
         </div>
+      )}
+
+      {relatedCourses && (
+        <CourseQaLinkBox courses={relatedCourses} compact class="mb-4" />
       )}
 
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
@@ -135,7 +140,19 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
 
           const showAudioBadge = v.mediaType === 'audio' && !isPureAudioCategory;
           const showSubBadge = v.mediaType === 'video' && Boolean(v.subtitlePath);
-          if (showAudioDownload && v.mediaType === 'audio') {
+          const relatedQa = getRelatedQaForVideo(v.id);
+          if (showMediaDownload && (v.mediaType === 'audio' || v.mediaType === 'video')) {
+            return (
+              <DownloadableMediaRow
+                item={v}
+                index={i}
+                showIndex={showIndex}
+                ext={v.mediaType === 'video' ? 'mp4' : 'mp3'}
+                relatedQa={relatedQa}
+              />
+            );
+          }
+          if (relatedQa) {
             return (
               <li
                 data-title={v.title.toLowerCase()}
@@ -145,62 +162,32 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
                   class="flex min-w-0 flex-1 items-start gap-2.5 hover:text-accent sm:gap-3"
                   href={withBase(`v/${v.id}`)}
                 >
-                  {showIndex && (
-                    <span class="w-7 shrink-0 pt-0.5 text-right text-[0.82rem] tabular-nums text-muted sm:w-8 sm:text-[0.85rem]">
-                      {i + 1}
-                    </span>
-                  )}
+                  {showIndex && <span class="list-row-num">{i + 1}</span>}
                   <div class="min-w-0 flex-1">
-                    <div class="text-[0.93rem] leading-snug break-words sm:text-[0.95rem]">
-                      {v.title}
-                    </div>
+                    <div class="list-row-title">{v.title}</div>
                   </div>
+                  {showAudioBadge && <span class="list-badge-audio">音频</span>}
+                  {showSubBadge && <span class="list-badge-sub">字幕</span>}
                 </a>
-                <div class="ml-auto flex shrink-0 items-center gap-1.5">
-                  <a
-                    href={withBase(`v/${v.id}`)}
-                    class="inline-flex h-8 items-center justify-center rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
-                  >
-                    播放
-                  </a>
-                  <button
-                    type="button"
-                    data-media-download
-                    data-mime="audio/mpeg"
-                    data-url={getVideoUrl(v)}
-                    data-filename={`${v.title}.mp3`}
-                    class="inline-flex h-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-bg px-2.5 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent disabled:cursor-wait disabled:opacity-65"
-                  >
-                    下载
-                  </button>
-                </div>
+                <a
+                  href={withBase(`c/${relatedQa.catSlug}/${relatedQa.seriesSlug}/`)}
+                  title={`查看对应禅修课问答：${relatedQa.catLabel}《${relatedQa.seriesLabel}》`}
+                  class="ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-border bg-bg px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+                >
+                  问答 {relatedQa.count} →
+                </a>
               </li>
             );
           }
           return (
             <li data-title={v.title.toLowerCase()}>
-              <a
-                class="flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-subtle hover:text-accent sm:gap-3 sm:px-3.5 sm:py-3"
-                href={withBase(`v/${v.id}`)}
-              >
-                {showIndex && (
-                  <span class="w-7 shrink-0 pt-0.5 text-right text-[0.82rem] tabular-nums text-muted sm:w-8 sm:text-[0.85rem]">
-                    {i + 1}
-                  </span>
-                )}
+              <a class="list-row-link" href={withBase(`v/${v.id}`)}>
+                {showIndex && <span class="list-row-num">{i + 1}</span>}
                 <div class="min-w-0 flex-1">
-                  <div class="text-[0.93rem] leading-snug break-words sm:text-[0.95rem]">{v.title}</div>
+                  <div class="list-row-title">{v.title}</div>
                 </div>
-                {showAudioBadge && (
-                  <span class="mt-0.5 shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium leading-none text-accent">
-                    音频
-                  </span>
-                )}
-                {showSubBadge && (
-                  <span class="mt-0.5 shrink-0 rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted">
-                    字幕
-                  </span>
-                )}
+                {showAudioBadge && <span class="list-badge-audio">音频</span>}
+                {showSubBadge && <span class="list-badge-sub">字幕</span>}
               </a>
             </li>
           );
@@ -240,10 +227,6 @@ const hasLeadingNum = (t: string) => /^\d{1,3}[\s._-]/.test(t);
   </div>
 
   <script>
-    import { bindMediaDownloadButtons } from '../../../lib/pdf';
-
-    bindMediaDownloadButtons();
-
     const list = document.getElementById('series-video-list')!;
     const rows = Array.from(list.querySelectorAll('li'));
     const pageSize = Number(list.dataset.pageSize || 40);
