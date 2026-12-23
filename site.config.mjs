@@ -5,8 +5,14 @@ export const SITE = {
   subtitle: '纯净、快速的法音视频、有声书与电子书备用站',
   // 直链前缀，最终地址 = (item.mediaBase || mediaBaseUrl) + '/' + encodePath(item.path)
   mediaBaseUrl: 'https://f.hdcxb.net/jmy/hdjmy',
-  // 上级直链前缀（本地开发代理 /__media 目标）
+  // 上级直链前缀（本地开发代理 /__media 目标，也是目录数据的基准前缀）
   jmyBaseUrl: 'https://f.hdcxb.net/jmy',
+  // 播放器多源线路配置（按 jmy 根前缀替换，字节与时间轴一致）
+  mediaSources: [
+    { id: 'wasabi', label: 'Wasabi', jmyBaseUrl: 'https://s3.ap-northeast-1.wasabisys.com/hdcx/jmy' },
+    { id: 'vp', label: 'vp', jmyBaseUrl: 'https://vp.hdcxb.net/hdcx/jmy' },
+    { id: 'f', label: 'f', jmyBaseUrl: 'https://f.hdcxb.net/jmy' },
+  ],
   // 电子书完好副本源（hdjmy/电子书有声书 中有 9 本 PDF 损坏或加密异常，jmy/电子书有声书 中 13 本均完好）
   ebookHealthyRemote: 'hdf:/hdcx01/jmy/电子书有声书',
   ebookHealthyBaseUrl: 'https://f.hdcxb.net/jmy/电子书有声书',

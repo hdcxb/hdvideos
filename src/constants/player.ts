@@ -7,6 +7,10 @@ export const STORAGE_KEYS = {
   subTimeline: 'hdvideo:sub-timeline',
   subFollow: 'hdvideo:sub-follow',
   posPrefix: 'hdvideo:pos:',
+  sourceMode: 'hdvideo:source-mode',
+  lastGoodSource: 'hdvideo:source-last',
+  sessionGoodSource: 'hdvideo:source-session',
+  sourceFailures: 'hdvideo:source-fail',
 } as const;
 
 export const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;

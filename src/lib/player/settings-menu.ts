@@ -2,6 +2,7 @@ import { PLAYBACK_SPEEDS } from '../../constants/player';
 import { iconSvg } from '../player-icons';
 import { toDownloadUrl } from '../url';
 import { el } from './dom';
+import { MEDIA_SOURCES } from './source-store';
 
 export interface SettingsMenuOptions {
   theme: 'video' | 'audio';
@@ -43,34 +44,65 @@ export function createSettingsMenu(opts: SettingsMenuOptions): HTMLDivElement {
     { 'data-vc': 'settings-menu', role: 'menu', hidden: true }
   );
 
+  const radioBtnCls = isVideo
+    ? 'cursor-pointer rounded-lg border-0 bg-transparent px-1 py-1.5 text-center text-[11px] font-medium tabular-nums text-white/85 transition-colors duration-150 ease-[var(--ease-out)] hover:bg-white/15 aria-checked:bg-white/25 aria-checked:font-semibold aria-checked:text-white'
+    : 'cursor-pointer rounded-lg border-0 bg-transparent px-1 py-1.5 text-center text-[11px] font-medium tabular-nums text-muted transition-colors duration-150 ease-[var(--ease-out)] hover:bg-surface-subtle hover:text-text aria-checked:bg-accent-soft aria-checked:font-semibold aria-checked:text-accent';
+
   // Speed segmented row
   const speedRow = el('div', 'grid grid-cols-5 gap-0.5', {
     role: 'group',
     'aria-label': '播放倍速',
   });
   for (const rate of PLAYBACK_SPEEDS) {
-    const rBtn = el(
-      'button',
-      isVideo
-        ? 'cursor-pointer rounded-lg border-0 bg-transparent px-1 py-1.5 text-center text-[11px] font-medium tabular-nums text-white/85 transition-colors duration-150 ease-[var(--ease-out)] hover:bg-white/15 aria-checked:bg-white/25 aria-checked:font-semibold aria-checked:text-white'
-        : 'cursor-pointer rounded-lg border-0 bg-transparent px-1 py-1.5 text-center text-[11px] font-medium tabular-nums text-muted transition-colors duration-150 ease-[var(--ease-out)] hover:bg-surface-subtle hover:text-text aria-checked:bg-accent-soft aria-checked:font-semibold aria-checked:text-accent',
-      {
-        type: 'button',
-        role: 'menuitemradio',
-        'aria-checked': String(rate === 1),
-        'data-rate': String(rate),
-      }
-    );
+    const rBtn = el('button', radioBtnCls, {
+      type: 'button',
+      role: 'menuitemradio',
+      'aria-checked': String(rate === 1),
+      'data-rate': String(rate),
+    });
     rBtn.textContent = `${rate}×`;
     speedRow.appendChild(rBtn);
   }
   menu.appendChild(speedRow);
 
-  menu.appendChild(
-    el('div', isVideo ? 'my-0.5 h-px bg-white/12' : 'my-0.5 h-px bg-border/80', {
-      'aria-hidden': 'true',
-    })
+  const dividerCls = isVideo ? 'my-0.5 h-px bg-white/12' : 'my-0.5 h-px bg-border/80';
+  menu.appendChild(el('div', dividerCls, { 'aria-hidden': 'true' }));
+
+  // Source selector
+  const sourceHeader = el(
+    'div',
+    isVideo
+      ? 'flex items-center justify-between px-2 pt-0.5 text-[11px] text-white/70'
+      : 'flex items-center justify-between px-2 pt-0.5 text-[11px] text-muted'
   );
+  const sourceTitle = el('span');
+  sourceTitle.textContent = '线路';
+  const sourceState = el('span', 'tabular-nums', { 'data-player-source-label': '' });
+  sourceState.textContent = '自动';
+  sourceHeader.append(sourceTitle, sourceState);
+  menu.appendChild(sourceHeader);
+
+  const sourceRow = el('div', 'grid grid-cols-4 gap-0.5', {
+    role: 'group',
+    'aria-label': '播放线路',
+  });
+  const sourceOptions = [
+    { id: 'auto', label: '自动' },
+    ...MEDIA_SOURCES.map((s) => ({ id: s.id, label: s.label })),
+  ];
+  for (const opt of sourceOptions) {
+    const sBtn = el('button', radioBtnCls, {
+      type: 'button',
+      role: 'menuitemradio',
+      'aria-checked': String(opt.id === 'auto'),
+      'data-player-source-option': opt.id,
+    });
+    sBtn.textContent = opt.label;
+    sourceRow.appendChild(sBtn);
+  }
+  menu.appendChild(sourceRow);
+
+  menu.appendChild(el('div', dividerCls, { 'aria-hidden': 'true' }));
 
   // Auto-next switch
   const autoLabel = el(

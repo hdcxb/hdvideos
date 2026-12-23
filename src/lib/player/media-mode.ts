@@ -26,6 +26,11 @@ export interface MediaModeControllerOptions {
   applyPlaybackRate: (rate: number) => void;
   restoreProgress: (allowAutoplayFromInit?: boolean) => void;
   loadSubtitles: () => Promise<void>;
+  loadMedia: (el: HTMLMediaElement, canonicalUrl: string) => string;
+  resolveMediaUrl: (canonicalUrl: string) => string;
+  watchAutoPlay: (el: HTMLMediaElement) => void;
+  shouldAutoPlay: (el: HTMLMediaElement) => boolean;
+  onActiveMediaChanged?: () => void;
   ensureAudioSwitchCard: () => { audioCard: HTMLDivElement; audioEl: HTMLAudioElement } | null;
   getAudioSwitchNodes: () => AudioSwitchNodes;
   getAudioCardTitleEl: () => HTMLElement | null;
@@ -57,6 +62,11 @@ export function createMediaModeController(options: MediaModeControllerOptions) {
     applyPlaybackRate,
     restoreProgress,
     loadSubtitles,
+    loadMedia,
+    resolveMediaUrl,
+    watchAutoPlay,
+    shouldAutoPlay,
+    onActiveMediaChanged,
     ensureAudioSwitchCard,
     getAudioSwitchNodes,
     getAudioCardTitleEl,
@@ -77,12 +87,20 @@ export function createMediaModeController(options: MediaModeControllerOptions) {
     }
     const { videoSrc, switchAudioUrl } = getSources();
     const activeSrc = audioActive ? switchAudioUrl : videoSrc;
-    if (activeSrc && !isLocked()) {
+    const resolvedSrc = activeSrc ? resolveMediaUrl(activeSrc) : '';
+    if (resolvedSrc && !isLocked()) {
       qDirectLinks().forEach((link) => {
-        link.href = activeSrc;
-        link.dataset.href = activeSrc;
+        link.href = resolvedSrc;
+        link.dataset.href = resolvedSrc;
       });
-      if (errorDirectLink) errorDirectLink.href = activeSrc;
+      if (errorDirectLink) errorDirectLink.href = resolvedSrc;
+    }
+    if (baseMediaType === 'audio' && resolvedSrc && !isLocked()) {
+      const dlHref = toDownloadUrl(resolvedSrc);
+      qDownloadLinks().forEach((link) => {
+        link.href = dlHref;
+        link.dataset.href = dlHref;
+      });
     }
   };
 
@@ -97,9 +115,9 @@ export function createMediaModeController(options: MediaModeControllerOptions) {
       if (videoStage) videoStage.hidden = true;
       if (audioCard) audioCard.hidden = false;
       if (!audioEl.getAttribute('src') && switchAudioUrl) {
-        audioEl.src = switchAudioUrl;
-        audioEl.load();
+        loadMedia(audioEl, switchAudioUrl);
       }
+      onActiveMediaChanged?.();
       return;
     }
 
@@ -111,9 +129,9 @@ export function createMediaModeController(options: MediaModeControllerOptions) {
       if (audioCard) audioCard.hidden = true;
     }
     if (!primaryMedia.getAttribute('src') && videoSrc) {
-      primaryMedia.src = videoSrc;
-      primaryMedia.load();
+      loadMedia(primaryMedia, videoSrc);
     }
+    onActiveMediaChanged?.();
   };
 
   const switchMode = (toAudio: boolean): void => {
@@ -136,12 +154,13 @@ export function createMediaModeController(options: MediaModeControllerOptions) {
     next.muted = muted;
     next.volume = volume;
     applyPlaybackRate(getSavedRate());
+    if (wasPlaying) watchAutoPlay(next);
     const syncState = () => {
       if (savedTime > 0) {
         const dur = Number.isFinite(next.duration) && next.duration > 0 ? next.duration : savedTime;
         next.currentTime = Math.min(savedTime, dur);
       }
-      if (wasPlaying) next.play().catch(() => {});
+      if (wasPlaying && shouldAutoPlay(next)) next.play().catch(() => {});
     };
     if (next.readyState >= 1) syncState();
     else next.addEventListener('loadedmetadata', syncState, { once: true });
@@ -155,9 +174,8 @@ export function createMediaModeController(options: MediaModeControllerOptions) {
     if (titleEl) titleEl.textContent = title;
 
     if (baseMediaType === 'audio') {
-      primaryMedia.src = videoSrc;
-      primaryMedia.load();
-      const dlHref = toDownloadUrl(videoSrc);
+      const resolved = loadMedia(primaryMedia, videoSrc);
+      const dlHref = toDownloadUrl(resolved);
       qDownloadLinks().forEach((link) => {
         link.href = dlHref;
         link.dataset.href = dlHref;
@@ -171,8 +189,7 @@ export function createMediaModeController(options: MediaModeControllerOptions) {
       if (audioUrl && audioEl && audioCard) {
         primaryMedia.removeAttribute('src');
         audioEl.dataset.src = audioUrl;
-        audioEl.src = audioUrl;
-        audioEl.load();
+        loadMedia(audioEl, audioUrl);
       } else {
         isAudioMode = false;
         storage.set(STORAGE_KEYS.preferAudio, '0');
@@ -184,12 +201,10 @@ export function createMediaModeController(options: MediaModeControllerOptions) {
         primaryMedia.hidden = false;
         if (videoStage) videoStage.hidden = false;
         if (playerShell) playerShell.dataset.shellMode = 'video';
-        primaryMedia.src = videoSrc;
-        primaryMedia.load();
+        loadMedia(primaryMedia, videoSrc);
       }
     } else {
-      primaryMedia.src = videoSrc;
-      primaryMedia.load();
+      loadMedia(primaryMedia, videoSrc);
       if (audioEl) {
         audioEl.removeAttribute('src');
         audioEl.dataset.src = audioUrl;
@@ -218,9 +233,10 @@ export function createMediaModeController(options: MediaModeControllerOptions) {
     syncModeUI();
 
     const m = getActiveMedia();
+    if (autoPlayAfterUnlock) watchAutoPlay(m);
     const afterReady = () => {
       restoreProgress(true);
-      if (autoPlayAfterUnlock) m.play().catch(() => {});
+      if (autoPlayAfterUnlock && shouldAutoPlay(m)) m.play().catch(() => {});
     };
     if (m.readyState >= 1) afterReady();
     else m.addEventListener('loadedmetadata', afterReady, { once: true });

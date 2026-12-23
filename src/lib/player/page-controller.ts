@@ -13,6 +13,7 @@ import { createMediaModeController } from './media-mode';
 import { createPlayerMountManager } from './mount';
 import { createPlayerSession } from './session';
 import { bindPlayerShortcuts } from './shortcuts';
+import { createMediaSourceManager } from './source-manager';
 import { createSubtitleController } from './subtitles';
 
 export interface PlayerConfig {
@@ -54,6 +55,7 @@ export function initPlayerPage(): void {
   const videoStage = document.getElementById('video-stage');
   const audioCardSlot = document.getElementById('audio-card-slot');
   const errorBar = document.getElementById('player-error');
+  const errorText = document.getElementById('player-error-text');
   const videoTitleEl = document.getElementById('video-title');
   const breadcrumbCurrent = document.querySelector<HTMLElement>('[data-breadcrumb-current]');
   const courseQaSlot = document.getElementById('course-qa-slot');
@@ -70,14 +72,11 @@ export function initPlayerPage(): void {
   let prefetchedNextSubFor = '';
   let lastSave = 0;
 
-  const feedback = createPlayerFeedback(
-    document.getElementById('player-hud'),
-    document.getElementById('resume-bar'),
-    document.getElementById('resume-text')
-  );
+  const feedback = createPlayerFeedback(document.getElementById('player-hud'), document.getElementById('resume-bar'), document.getElementById('resume-text'));
 
   let getActiveMediaRef = (): HTMLMediaElement => primaryMedia;
   let isAudioModeRef = (): boolean => config.mediaType === 'audio';
+  let syncModeUIRef: () => void = () => {};
   let wireContainerRef: (el: HTMLElement) => void = () => {};
   let prefetchNextFn: (id: string) => void = () => {};
   let navigateFn: (id: string, autoPlay?: boolean, fromGesture?: boolean) => Promise<void> =
@@ -105,39 +104,40 @@ export function initPlayerPage(): void {
     isLocked: () => gateLocked,
   });
 
+  const sourceManager = createMediaSourceManager({
+    getActiveMedia: () => getActiveMediaRef(),
+    getMediaKind: () => (isAudioModeRef() ? 'audio' : 'video'),
+    isLocked: () => gateLocked,
+    getSavedRate: session.getSavedRate,
+    onHud: feedback.showHud,
+    onSourceChange: () => syncModeUIRef(),
+    onAllSourcesFailed: (label, isManual) => {
+      if (errorText) {
+        errorText.textContent = isManual
+          ? `当前线路（${label}）加载失败，可切换至“自动”或重试。`
+          : '全部线路暂不可用，可能是网络波动或直链暂时不可达。';
+      }
+      if (errorBar) errorBar.hidden = false;
+    },
+    onRecovered: () => { if (errorBar) errorBar.hidden = true; },
+  });
+
   const attachMediaListeners = (el: HTMLMediaElement) => {
+    sourceManager.attachMedia(el);
     el.addEventListener('loadedmetadata', () => {
       if (el === getActiveMediaRef()) session.applyPlaybackRate(session.getSavedRate());
     });
-    el.addEventListener('play', () => {
-      if (el === getActiveMediaRef()) session.onPlay(el);
-    });
+    el.addEventListener('play', () => { if (el === getActiveMediaRef()) session.onPlay(el); });
     el.addEventListener('seeking', () => {
       if (el !== getActiveMediaRef()) return;
       session.onSeeking(el);
       subtitles.syncTime(el.currentTime);
     });
-    el.addEventListener('error', () => {
-      if (!gateLocked && el === getActiveMediaRef() && el.getAttribute('src') && errorBar) {
-        errorBar.hidden = false;
-      }
-    });
-    const clearError = () => {
-      if (el === getActiveMediaRef() && errorBar) errorBar.hidden = true;
-    };
-    el.addEventListener('canplay', clearError);
-    el.addEventListener('loadeddata', clearError);
     el.addEventListener('timeupdate', () => {
       if (el !== getActiveMediaRef()) return;
       subtitles.syncTime(el.currentTime);
       session.onTimeUpdateClip(el);
-      if (
-        nextId &&
-        prefetchedNextSubFor !== nextId &&
-        Number.isFinite(el.duration) &&
-        el.duration > 30 &&
-        el.duration - el.currentTime <= 20
-      ) {
+      if (nextId && prefetchedNextSubFor !== nextId && Number.isFinite(el.duration) && el.duration > 30 && el.duration - el.currentTime <= 20) {
         prefetchedNextSubFor = nextId;
         prefetchNextFn(nextId);
       }
@@ -146,15 +146,11 @@ export function initPlayerPage(): void {
       lastSave = now;
       session.saveProgress(false);
     });
-    el.addEventListener('pause', () => {
-      if (el === getActiveMediaRef()) session.saveProgress(true);
-    });
+    el.addEventListener('pause', () => { if (el === getActiveMediaRef()) session.saveProgress(true); });
     el.addEventListener('ended', () => {
       if (el !== getActiveMediaRef()) return;
       session.saveProgress(true);
-      if (storage.get(STORAGE_KEYS.autoNext) === '1' && nextId) {
-        void navigateFn(nextId, true, false);
-      }
+      if (storage.get(STORAGE_KEYS.autoNext) === '1' && nextId) void navigateFn(nextId, true, false);
     });
   };
 
@@ -191,7 +187,7 @@ export function initPlayerPage(): void {
     playerShell,
     videoStage,
     errorBar,
-    errorText: document.getElementById('player-error-text'),
+    errorText,
     errorDirectLink: document.getElementById('error-direct-link') as HTMLAnchorElement | null,
     mifaGate: document.getElementById('mifa-gate'),
     mifaCheck: document.getElementById('mifa-confirm-check') as HTMLInputElement | null,
@@ -203,12 +199,18 @@ export function initPlayerPage(): void {
     applyPlaybackRate: session.applyPlaybackRate,
     restoreProgress: session.restoreProgress,
     loadSubtitles: subtitles.load,
+    loadMedia: sourceManager.load,
+    resolveMediaUrl: sourceManager.resolveUrl,
+    watchAutoPlay: sourceManager.watchAutoPlay,
+    shouldAutoPlay: sourceManager.shouldAutoPlay,
+    onActiveMediaChanged: sourceManager.syncActiveMedia,
     ensureAudioSwitchCard: mount.ensureAudioSwitchCard,
     getAudioSwitchNodes: mount.getAudioSwitchNodes,
     getAudioCardTitleEl: mount.getAudioCardTitleEl,
   });
   getActiveMediaRef = mediaMode.getActiveMedia;
   isAudioModeRef = mediaMode.isAudioMode;
+  syncModeUIRef = mediaMode.syncModeUI;
 
   const sidePanel = bindSidePanelUI({
     episodeList: document.getElementById('episode-list'),
@@ -249,9 +251,10 @@ export function initPlayerPage(): void {
 
       mediaMode.setEpisodeSources(ep.mediaUrl, ep.audioUrl, ep.title);
       const active = mediaMode.getActiveMedia();
+      if (autoPlay) sourceManager.watchAutoPlay(active);
       const afterReady = () => {
         session.restoreProgress(false);
-        if (autoPlay) active.play().catch(() => {});
+        if (autoPlay && sourceManager.shouldAutoPlay(active)) active.play().catch(() => {});
       };
       if (active.readyState >= 1) afterReady();
       else active.addEventListener('loadedmetadata', afterReady, { once: true });
@@ -275,6 +278,7 @@ export function initPlayerPage(): void {
   navigateFn = switcher.navigateEpisode;
   wireContainerRef = (container) => {
     session.bindControlsContainer(container);
+    sourceManager.bindControlsContainer(container);
     mediaMode.bindModeToggle(container);
     switcher.bindNavLinks(container);
     container.querySelectorAll<HTMLButtonElement>('[data-player-shortcuts]').forEach((btn) => {
@@ -287,10 +291,8 @@ export function initPlayerPage(): void {
   document.getElementById('restart-btn')?.addEventListener('click', session.restartCurrent);
   document.getElementById('retry-video-btn')?.addEventListener('click', () => {
     if (gateLocked) return;
-    const m = mediaMode.getActiveMedia();
     if (errorBar) errorBar.hidden = true;
-    m.load();
-    m.play().catch(() => {});
+    sourceManager.retry();
   });
 
   if (!config.isMifa) mediaMode.initializeActiveMedia(false);
